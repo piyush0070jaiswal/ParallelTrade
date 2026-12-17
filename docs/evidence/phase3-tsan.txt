@@ -1,0 +1,26 @@
+Internal ctest changing into directory: /workspace/trading/work/tsan
+Test project /workspace/trading/work/tsan
+      Start 22: pool_scale
+ 1/10 Test #22: pool_scale .......................   Passed    0.61 sec
+      Start 23: pool_contention
+ 2/10 Test #23: pool_contention ..................   Passed    0.04 sec
+      Start 24: pool_failure
+ 3/10 Test #24: pool_failure .....................   Passed    0.06 sec
+      Start 25: pool_cancel
+ 4/10 Test #25: pool_cancel ......................   Passed    0.09 sec
+      Start 26: pool_repeat
+ 5/10 Test #26: pool_repeat ......................   Passed    0.27 sec
+      Start 27: partition_scale
+ 6/10 Test #27: partition_scale ..................   Passed    0.11 sec
+      Start 28: partition_contention
+ 7/10 Test #28: partition_contention .............   Passed    0.03 sec
+      Start 29: partition_failure
+ 8/10 Test #29: partition_failure ................   Passed    0.03 sec
+      Start 30: partition_cancel
+ 9/10 Test #30: partition_cancel .................   Passed    0.03 sec
+      Start 31: partition_repeat
+10/10 Test #31: partition_repeat .................   Passed    0.12 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Total Test time (real) =   1.40 sec

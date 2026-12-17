@@ -1,0 +1,44 @@
+Internal ctest changing into directory: /workspace/trading/work/tsan
+Test project /workspace/trading/work/tsan
+      Start 22: dag_compiler
+ 1/19 Test #22: dag_compiler .....................   Passed    0.05 sec
+      Start 23: dag_trace
+ 2/19 Test #23: dag_trace ........................   Passed    0.10 sec
+      Start 24: dag_pressure
+ 3/19 Test #24: dag_pressure .....................   Passed    0.10 sec
+      Start 25: dag_branches
+ 4/19 Test #25: dag_branches .....................   Passed    0.08 sec
+      Start 26: pool_scale
+ 5/19 Test #26: pool_scale .......................   Passed    1.17 sec
+      Start 27: pool_contention
+ 6/19 Test #27: pool_contention ..................   Passed    0.13 sec
+      Start 28: pool_failure
+ 7/19 Test #28: pool_failure .....................   Passed    0.21 sec
+      Start 29: pool_cancel
+ 8/19 Test #29: pool_cancel ......................   Passed    0.13 sec
+      Start 30: pool_repeat
+ 9/19 Test #30: pool_repeat ......................   Passed    1.07 sec
+      Start 31: partition_scale
+10/19 Test #31: partition_scale ..................   Passed    0.26 sec
+      Start 32: partition_contention
+11/19 Test #32: partition_contention .............   Passed    0.06 sec
+      Start 33: partition_failure
+12/19 Test #33: partition_failure ................   Passed    0.56 sec
+      Start 34: partition_cancel
+13/19 Test #34: partition_cancel .................   Passed    0.24 sec
+      Start 35: partition_repeat
+14/19 Test #35: partition_repeat .................   Passed    1.17 sec
+      Start 36: dag_scale
+15/19 Test #36: dag_scale ........................   Passed    5.94 sec
+      Start 37: dag_contention
+16/19 Test #37: dag_contention ...................   Passed    0.07 sec
+      Start 38: dag_failure
+17/19 Test #38: dag_failure ......................   Passed    0.26 sec
+      Start 39: dag_cancel
+18/19 Test #39: dag_cancel .......................   Passed    0.44 sec
+      Start 40: dag_repeat
+19/19 Test #40: dag_repeat .......................   Passed    4.15 sec
+
+100% tests passed, 0 tests failed out of 19
+
+Total Test time (real) =  16.25 sec

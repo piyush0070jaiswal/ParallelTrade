@@ -1,0 +1,2 @@
+version,mode,start_ist,minutes,symbols,initial_cash_p,entry_cap_p,quantity,prior_closes,min_volume,holding_bars,fill,fees_p,slippage_p
+1,serial,2026-12-15T09:15:00+05:30,6,2,160000,2000000,10,3,500,1,next_open,0,0

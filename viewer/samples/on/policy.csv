@@ -1,0 +1,13 @@
+group,choice,reason,estimate_ns,dispatch_ns,observed_ns,jobs,peak_queue,steal_attempts,steals
+0,batch,amortize_dispatch,6000,10000,3254,15,15,13,7
+1,batch,amortize_dispatch,6000,10000,292,15,15,14,9
+2,batch,amortize_dispatch,6000,10000,202,15,15,14,8
+3,batch,amortize_dispatch,6000,10000,273,15,15,6,4
+4,batch,amortize_dispatch,6000,10000,285,15,15,21,10
+5,batch,amortize_dispatch,6000,10000,307,15,15,11,7
+6,batch,amortize_dispatch,6000,10000,209,15,15,20,10
+7,batch,amortize_dispatch,6000,10000,2796,15,15,21,10
+8,batch,amortize_dispatch,6000,10000,259,15,15,23,11
+9,batch,amortize_dispatch,6000,10000,297,15,15,9,7
+10,batch,amortize_dispatch,6000,10000,225,15,15,7,7
+11,batch,amortize_dispatch,6000,10000,168,15,15,23,11

@@ -1,0 +1,13 @@
+group,choice,reason,estimate_ns,dispatch_ns,observed_ns,jobs,peak_queue,steal_attempts,steals
+0,split,expensive_symbol,100000,10000,35180,250,150,224,112
+1,split,expensive_symbol,100000,10000,12357,250,150,148,91
+2,split,expensive_symbol,100000,10000,7934,250,150,99,75
+3,split,expensive_symbol,100000,10000,5161,250,150,109,65
+4,split,expensive_symbol,100000,10000,4568,250,150,151,76
+5,split,expensive_symbol,100000,10000,16151,250,150,141,66
+6,split,expensive_symbol,100000,10000,2874,250,150,110,75
+7,split,expensive_symbol,100000,10000,14964,250,150,97,72
+8,split,expensive_symbol,100000,10000,4023,250,150,225,112
+9,split,expensive_symbol,100000,10000,44351,250,150,226,112
+10,split,expensive_symbol,100000,10000,29273,250,150,179,111
+11,split,expensive_symbol,100000,10000,30791,250,150,222,111

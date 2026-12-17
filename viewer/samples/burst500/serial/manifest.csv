@@ -1,0 +1,2 @@
+schema_version,run_id,mode,workers,groups,symbols,decisions,ledger_events,trades,graph_nodes,trace_rows
+2,run-1797500267100055904,serial,1,6,500,3000,476,86,0,0

@@ -1,0 +1,32 @@
+Internal ctest changing into directory: /workspace/project trading/work/checks
+Test project /workspace/project trading/work/checks
+      Start  1: groups
+ 1/13 Test  #1: groups ...........................   Passed    0.01 sec
+      Start  2: events
+ 2/13 Test  #2: events ...........................   Passed    0.01 sec
+      Start  3: ordering
+ 3/13 Test  #3: ordering .........................   Passed    0.02 sec
+      Start  4: malformed
+ 4/13 Test  #4: malformed ........................   Passed    0.01 sec
+      Start  5: numbers
+ 5/13 Test  #5: numbers ..........................   Passed    0.01 sec
+      Start  6: prices
+ 6/13 Test  #6: prices ...........................   Passed    0.01 sec
+      Start  7: timestamps
+ 7/13 Test  #7: timestamps .......................   Passed    0.01 sec
+      Start  8: duplicates
+ 8/13 Test  #8: duplicates .......................   Passed    0.01 sec
+      Start  9: completeness
+ 9/13 Test  #9: completeness .....................   Passed    0.01 sec
+      Start 10: configuration
+10/13 Test #10: configuration ....................   Passed    0.01 sec
+      Start 11: boundaries
+11/13 Test #11: boundaries .......................   Passed    0.01 sec
+      Start 12: full_session
+12/13 Test #12: full_session .....................   Passed    4.23 sec
+      Start 13: cli
+13/13 Test #13: cli ..............................   Passed    0.19 sec
+
+100% tests passed, 0 tests failed out of 13
+
+Total Test time (real) =   4.56 sec

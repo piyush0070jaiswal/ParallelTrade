@@ -1,0 +1,66 @@
+Internal ctest changing into directory: /workspace/trading/work/tsan
+Test project /workspace/trading/work/tsan
+      Start 22: adaptive_local
+ 1/30 Test #22: adaptive_local ...................   Passed    0.03 sec
+      Start 23: adaptive_batch
+ 2/30 Test #23: adaptive_batch ...................   Passed    0.05 sec
+      Start 24: adaptive_split
+ 3/30 Test #24: adaptive_split ...................   Passed    0.12 sec
+      Start 25: adaptive_steal
+ 4/30 Test #25: adaptive_steal ...................   Passed    0.06 sec
+      Start 26: adaptive_disabled
+ 5/30 Test #26: adaptive_disabled ................   Passed    0.06 sec
+      Start 27: adaptive_auto
+ 6/30 Test #27: adaptive_auto ....................   Passed    0.03 sec
+      Start 28: adaptive_transition
+ 7/30 Test #28: adaptive_transition ..............   Passed    0.11 sec
+      Start 29: adaptive_contention
+ 8/30 Test #29: adaptive_contention ..............   Passed    0.04 sec
+      Start 30: adaptive_failure
+ 9/30 Test #30: adaptive_failure .................   Passed    0.26 sec
+      Start 31: adaptive_cancel
+10/30 Test #31: adaptive_cancel ..................   Passed    0.15 sec
+      Start 32: adaptive_repeat
+11/30 Test #32: adaptive_repeat ..................   Passed    1.18 sec
+      Start 33: dag_compiler
+12/30 Test #33: dag_compiler .....................   Passed    0.03 sec
+      Start 34: dag_trace
+13/30 Test #34: dag_trace ........................   Passed    0.09 sec
+      Start 35: dag_pressure
+14/30 Test #35: dag_pressure .....................   Passed    0.06 sec
+      Start 36: dag_branches
+15/30 Test #36: dag_branches .....................   Passed    0.03 sec
+      Start 37: pool_scale
+16/30 Test #37: pool_scale .......................   Passed    1.00 sec
+      Start 38: pool_contention
+17/30 Test #38: pool_contention ..................   Passed    0.05 sec
+      Start 39: pool_failure
+18/30 Test #39: pool_failure .....................   Passed    0.07 sec
+      Start 40: pool_cancel
+19/30 Test #40: pool_cancel ......................   Passed    0.06 sec
+      Start 41: pool_repeat
+20/30 Test #41: pool_repeat ......................   Passed    0.58 sec
+      Start 42: partition_scale
+21/30 Test #42: partition_scale ..................   Passed    0.13 sec
+      Start 43: partition_contention
+22/30 Test #43: partition_contention .............   Passed    0.03 sec
+      Start 44: partition_failure
+23/30 Test #44: partition_failure ................   Passed    0.04 sec
+      Start 45: partition_cancel
+24/30 Test #45: partition_cancel .................   Passed    0.04 sec
+      Start 46: partition_repeat
+25/30 Test #46: partition_repeat .................   Passed    0.21 sec
+      Start 47: dag_scale
+26/30 Test #47: dag_scale ........................   Passed    2.15 sec
+      Start 48: dag_contention
+27/30 Test #48: dag_contention ...................   Passed    0.05 sec
+      Start 49: dag_failure
+28/30 Test #49: dag_failure ......................   Passed    0.12 sec
+      Start 50: dag_cancel
+29/30 Test #50: dag_cancel .......................   Passed    0.10 sec
+      Start 51: dag_repeat
+30/30 Test #51: dag_repeat .......................   Passed    1.12 sec
+
+100% tests passed, 0 tests failed out of 30
+
+Total Test time (real) =   8.06 sec

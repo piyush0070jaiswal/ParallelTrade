@@ -1,0 +1,2 @@
+schema_version,run_id,mode,workers,groups,symbols,decisions,ledger_events,trades,graph_nodes,trace_rows
+2,run-1797497859276102332,dag,2,6,2,12,5,1,5,60

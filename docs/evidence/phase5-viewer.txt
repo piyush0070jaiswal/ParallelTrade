@@ -1,0 +1,3 @@
+Offline samples, chart, keyboard, inspection, traces, performance and invalid states passed
+Folder import, missing reference, rejection, missing trace, controlled, stale and truncated runs passed
+Three viewport widths passed with zero network requests and zero page errors

@@ -1,0 +1,21 @@
+{
+  "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+  "flags": "-Wall -Wextra -Wpedantic -O3 -DNDEBUG",
+  "machine": "x86_64",
+  "system": "Linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "python": "3.12.14",
+  "seed": 317,
+  "minutes": 375,
+  "repeats": 4,
+  "workers": [
+    1,
+    2,
+    4
+  ],
+  "queue_capacity": 4096,
+  "modes": [
+    "dag"
+  ],
+  "workload": "synthetic contiguous bars, no pacing or trace"
+}

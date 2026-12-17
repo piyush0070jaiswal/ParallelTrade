@@ -1,0 +1,2 @@
+mode,workers,queue_capacity,trace,input_fnv64,samples,elapsed_ns,p50_us,p95_us,p99_us,bars_per_second,cpu_seconds,cpu_cores,cpu_pct,peak_rss_bytes,memory_limit_bytes,memory_pct,peak_queue,producer_waits,producer_wait_ns,dispatch_ns,stealing,controlled,local_groups,batch_groups,split_groups,steal_attempts,steals
+adaptive,4,4096,1,a77707867300993b,600,12647694,648.466,3047.636,3054.519,47439.4779001,0.010050331,4,19.8659356401,2420736,17179869184,0.0140905380249,15,0,0,192270,0,1,0,12,0,0,0

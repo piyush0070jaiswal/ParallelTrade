@@ -1,0 +1,2 @@
+mode,workers,queue_capacity,trace,input_fnv64,samples,elapsed_ns,p50_us,p95_us,p99_us,bars_per_second,cpu_seconds,cpu_cores,cpu_pct,peak_rss_bytes,memory_limit_bytes,memory_pct,peak_queue,producer_waits,producer_wait_ns
+dag,3,1,1,3986912557fe0eeb,12,13625526,2053.424,3916.842,3916.842,880.699945088,0.009238873,4,16.9514061329,2203648,17179869184,0.0128269195557,1,30,9329084

@@ -1,0 +1,2 @@
+trade_id,symbol,quantity,entry_ist,entry_p,exit_ist,exit_p,pnl_p
+1,ALPHA,10,2026-12-15T09:19:00+05:30,10225,2026-12-15T09:20:00+05:30,10150,-750

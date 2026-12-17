@@ -1,0 +1,92 @@
+Internal ctest changing into directory: /workspace/trading/work/checks
+Test project /workspace/trading/work/checks
+      Start  1: groups
+ 1/43 Test  #1: groups ...........................   Passed    0.03 sec
+      Start  2: events
+ 2/43 Test  #2: events ...........................   Passed    0.04 sec
+      Start  3: ordering
+ 3/43 Test  #3: ordering .........................   Passed    0.06 sec
+      Start  4: malformed
+ 4/43 Test  #4: malformed ........................   Passed    0.03 sec
+      Start  5: numbers
+ 5/43 Test  #5: numbers ..........................   Passed    0.03 sec
+      Start  6: prices
+ 6/43 Test  #6: prices ...........................   Passed    0.02 sec
+      Start  7: timestamps
+ 7/43 Test  #7: timestamps .......................   Passed    0.04 sec
+      Start  8: duplicates
+ 8/43 Test  #8: duplicates .......................   Passed    0.03 sec
+      Start  9: completeness
+ 9/43 Test  #9: completeness .....................   Passed    0.03 sec
+      Start 10: configuration
+10/43 Test #10: configuration ....................   Passed    0.05 sec
+      Start 11: boundaries
+11/43 Test #11: boundaries .......................   Passed    0.03 sec
+      Start 12: full_session
+12/43 Test #12: full_session .....................   Passed   12.80 sec
+      Start 13: serial_signals
+13/43 Test #13: serial_signals ...................   Passed    0.03 sec
+      Start 14: serial_balances
+14/43 Test #14: serial_balances ..................   Passed    0.06 sec
+      Start 15: serial_contention
+15/43 Test #15: serial_contention ................   Passed    0.03 sec
+      Start 16: serial_gaps
+16/43 Test #16: serial_gaps ......................   Passed    0.02 sec
+      Start 17: serial_cutoff
+17/43 Test #17: serial_cutoff ....................   Passed    0.02 sec
+      Start 18: serial_future
+18/43 Test #18: serial_future ....................   Passed    0.02 sec
+      Start 19: serial_exit_first
+19/43 Test #19: serial_exit_first ................   Passed    0.03 sec
+      Start 20: serial_safety
+20/43 Test #20: serial_safety ....................   Passed    0.03 sec
+      Start 21: serial_repeated_trades
+21/43 Test #21: serial_repeated_trades ...........   Passed    0.02 sec
+      Start 22: dag_compiler
+22/43 Test #22: dag_compiler .....................   Passed    0.02 sec
+      Start 23: dag_trace
+23/43 Test #23: dag_trace ........................   Passed    0.10 sec
+      Start 24: dag_pressure
+24/43 Test #24: dag_pressure .....................   Passed    0.05 sec
+      Start 25: dag_branches
+25/43 Test #25: dag_branches .....................   Passed    0.03 sec
+      Start 26: pool_scale
+26/43 Test #26: pool_scale .......................   Passed    1.08 sec
+      Start 27: pool_contention
+27/43 Test #27: pool_contention ..................   Passed    0.06 sec
+      Start 28: pool_failure
+28/43 Test #28: pool_failure .....................   Passed    0.14 sec
+      Start 29: pool_cancel
+29/43 Test #29: pool_cancel ......................   Passed    0.14 sec
+      Start 30: pool_repeat
+30/43 Test #30: pool_repeat ......................   Passed    0.87 sec
+      Start 31: partition_scale
+31/43 Test #31: partition_scale ..................   Passed    0.27 sec
+      Start 32: partition_contention
+32/43 Test #32: partition_contention .............   Passed    0.05 sec
+      Start 33: partition_failure
+33/43 Test #33: partition_failure ................   Passed    0.07 sec
+      Start 34: partition_cancel
+34/43 Test #34: partition_cancel .................   Passed    0.05 sec
+      Start 35: partition_repeat
+35/43 Test #35: partition_repeat .................   Passed    0.33 sec
+      Start 36: dag_scale
+36/43 Test #36: dag_scale ........................   Passed    5.81 sec
+      Start 37: dag_contention
+37/43 Test #37: dag_contention ...................   Passed    0.03 sec
+      Start 38: dag_failure
+38/43 Test #38: dag_failure ......................   Passed    0.11 sec
+      Start 39: dag_cancel
+39/43 Test #39: dag_cancel .......................   Passed    0.11 sec
+      Start 40: dag_repeat
+40/43 Test #40: dag_repeat .......................   Passed    0.96 sec
+      Start 41: parallel_cli
+41/43 Test #41: parallel_cli .....................   Passed    0.55 sec
+      Start 42: serial_cli
+42/43 Test #42: serial_cli .......................   Passed    0.36 sec
+      Start 43: cli
+43/43 Test #43: cli ..............................   Passed    0.21 sec
+
+100% tests passed, 0 tests failed out of 43
+
+Total Test time (real) =  24.91 sec

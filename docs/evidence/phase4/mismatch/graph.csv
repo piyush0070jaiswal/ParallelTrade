@@ -1,0 +1,6 @@
+node_id,name,inputs,output,parent_nodes
+0,prior_max,history,maximum_p,
+1,above_open,close|open,bullish,
+2,volume_check,volume,liquid,
+3,above_prior,close|maximum_p,breakout,0
+4,combine,history|breakout|bullish|liquid,entry_signal,3|1|2

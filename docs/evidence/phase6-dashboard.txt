@@ -1,0 +1,3 @@
+Verified all modes, separate trace, exact cash, rejection and downloaded records.
+Header and OHLC errors recovered. INR conversion and serial without tracing passed.
+Mobile 500-symbol replay passed with no page errors.
