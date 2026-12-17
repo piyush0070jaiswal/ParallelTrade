@@ -57,7 +57,7 @@ Raw rows include input SHA-256, manifest fields, comparison messages, CPU and me
 
 ## Reproduce
 
-Follow the [release build](../README.md) first. Use fresh output paths. Run benchmark commands separately from tests and other workloads. Allow about 1 GiB for the full campaign.
+Follow the [release build](CLI.md#build-and-run) first. Use fresh output paths. Run benchmark commands separately from tests and other workloads. Allow about 1 GiB for the full campaign.
 
 ```sh
 python3 tools/benchmark.py --output work/reproduction --sizes 500 --minutes 375 --workers 4 --seed 1601 --repeats 1

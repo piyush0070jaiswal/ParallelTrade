@@ -2,7 +2,7 @@
 
 **Phases 1–6 complete** · R01–R10 implemented · 17 December 2026
 
-The [original project memory](docs/source/MEMORY.md) records the design decisions. This file tracks implementation. See [README](README.md) for the build and command-line examples and [ROADMAP](ROADMAP.md) for the six phases.
+The [original project memory](docs/source/MEMORY.md) records the design decisions. This file tracks implementation. See [command-line guide](docs/CLI.md) for the build and command-line examples and [ROADMAP](ROADMAP.md) for the six phases.
 
 ## Phase 6 · Connected dashboard
 
@@ -52,7 +52,7 @@ TSAN_OPTIONS=halt_on_error=1 ctest --test-dir work/tsan -R '^(pool|partition|dag
 
 ## Reproduce the checks
 
-Run the [release build](README.md) first. Use the same shell from the project directory.
+Run the [release build](docs/CLI.md#build-and-run) first. Use the same shell from the project directory.
 
 ```sh
 ./build/paralleltrade replay --input fixtures/two_symbols.csv > build/repeated.csv

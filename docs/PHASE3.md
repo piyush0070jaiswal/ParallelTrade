@@ -43,7 +43,7 @@ See the [release tests](evidence/phase3-release.txt), [address and undefined beh
 
 ## Reproduce
 
-Use the [build instructions](../README.md#build-and-run), then run from the project root. The benchmark needs a new output directory. The Python tools use only the standard library.
+Use the [build instructions](CLI.md#build-and-run), then run from the project root. The benchmark needs a new output directory. The Python tools use only the standard library.
 
 ```sh
 python3 tests/check_random.py

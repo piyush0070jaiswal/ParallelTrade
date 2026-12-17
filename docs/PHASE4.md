@@ -70,7 +70,7 @@ The 48 matched runs used one synthetic session per input size, 375 one-minute gr
 
 Serial was fastest at every size. For 500 symbols the DAG evaluated 937,500 tasks for 187,500 decisions. The four-worker median took about 6.85 times the serial time. Small calculations, synchronization and shared machine variability all affect this comparison. Four repetitions do not isolate the cost of any single factor. The next experiment is to group cheap tasks and measure when splitting them helps.
 
-See the [environment](evidence/phase4/environment.json), [raw measurements](evidence/phase4/measurements.csv), [summary](evidence/phase4/summary.csv) and [measurement method](PHASE3.md#measurement-method-and-caveats). Reproduce with a fresh output folder after the [release build](../README.md#build-and-run).
+See the [environment](evidence/phase4/environment.json), [raw measurements](evidence/phase4/measurements.csv), [summary](evidence/phase4/summary.csv) and [measurement method](PHASE3.md#measurement-method-and-caveats). Reproduce with a fresh output folder after the [release build](CLI.md#build-and-run).
 
 ```sh
 python3 tools/benchmark.py --output runs/phase4 --modes dag --workers 1 2 4 --repeats 4 --minutes 375

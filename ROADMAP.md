@@ -27,7 +27,7 @@ The [output specification](docs/OUTPUTS.md) maps the supplied diagram to the eng
 
 ## Phase 1 · Validate and replay one session
 
-**Completed.** The [run guide](README.md) and [verification record](MEMORY.md) cover the validator, replay command and test suite.
+**Completed.** The [run guide](docs/CLI.md) and [verification record](MEMORY.md) cover the validator, replay command and test suite.
 
 - Set up C++20, CMake and CTest. Extract the [ALPHA/BETA fixture](docs/source/README.md) into `fixtures/two_symbols.csv`.
 - Validate the complete CSV before opening the ledger. Check prices, volumes, timestamps, minute continuity, duplicate rows and missing symbols. Give the location and reason for each error.
@@ -37,7 +37,7 @@ The [output specification](docs/OUTPUTS.md) maps the supplied diagram to the eng
 
 ## Phase 2 · Establish the serial reference
 
-**Completed.** See the [simulation commands](README.md#run-a-paper-simulation), [reference CSVs](fixtures/expected/) and [verification record](MEMORY.md).
+**Completed.** See the [simulation commands](docs/CLI.md#run-a-paper-simulation), [reference CSVs](fixtures/expected/) and [verification record](MEMORY.md).
 
 - Implement `serial` with three prior closes per symbol. After warm-up, require a breakout above all three, a close above the open and volume of at least 500. Record the reason for every decision. Test that changing future bars cannot alter an earlier decision.
 - Use checked 64-bit integer paise. Start with ₹1,00,000, cap entries at ₹20,000 and request ten shares. Reserve funds, recheck the next opening price, fill in full or reject, and release each reservation once.
@@ -48,7 +48,7 @@ The [output specification](docs/OUTPUTS.md) maps the supplied diagram to the eng
 
 ## Phase 3 · Deliver the parallel MVP
 
-**Completed.** The [Phase 3 report](docs/PHASE3.md) records the equality checks and benchmark results. The [run guide](README.md#compare-parallel-runs-with-serial) covers all three modes and the comparison command.
+**Completed.** The [Phase 3 report](docs/PHASE3.md) records the equality checks and benchmark results. The [run guide](docs/CLI.md#compare-parallel-runs-with-serial) covers all three modes and the comparison command.
 
 - Add `pool` with a bounded shared queue and `partition` with stable symbol assignments. Workers read frozen inputs and publish separate results. Only the coordinator updates history and commits trades in symbol order.
 - Compare every decision and ledger field against serial, excluding timing and worker IDs. Save the first differing event, field and both values. Mark cancelled or failed runs incomplete and exclude mismatches from speedup rankings.

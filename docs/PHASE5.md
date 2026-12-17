@@ -20,7 +20,7 @@ The engine works without Node.js. To change the viewer, use Node.js 22 or newer 
 
 ## How the scheduler decides
 
-Run the following from the project root after the [release build](../README.md).
+Run the following from the project root after the [release build](CLI.md#build-and-run).
 
 ```sh
 ./build/paralleltrade simulate --input fixtures/two_symbols.csv --output runs/reference5
