@@ -1,1 +1,4 @@
 *.csv text eol=lf
+
+# viewer/build.mjs bundles the dashboard and sample data into this file.
+viewer/index.html linguist-generated=true
