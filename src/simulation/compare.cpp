@@ -69,7 +69,7 @@ Comparison compare_runs(const fs::path& reference, const fs::path& candidate) {
         throw std::runtime_error("reference must be serial");
     if (other.at("mode") != run.at("mode") ||
         (other.at("mode") != "serial" && other.at("mode") != "pool" && other.at("mode") != "partition" &&
-         other.at("mode") != "dag" && other.at("mode") != "adaptive"))
+         other.at("mode") != "precompute" && other.at("mode") != "dag" && other.at("mode") != "adaptive"))
         throw std::runtime_error("inconsistent candidate mode");
     if (config.size() != other.size()) throw std::runtime_error("incompatible configurations");
     for (const auto& [key,value] : config)

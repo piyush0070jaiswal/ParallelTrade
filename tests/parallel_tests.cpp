@@ -65,9 +65,11 @@ void test(Session s, Mode mode, std::string_view test_case) {
                     check(job.enqueue_ns <= job.start_ns && job.start_ns <= job.end_ns,
                           "invalid trace chronology");
                     check(job.worker < options.workers, "invalid worker id");
-                    for (std::size_t i = job.first; i < input.symbols.size(); i += job.stride) {
+                    const auto end = job.span ? job.first + job.span : input.symbols.size();
+                    for (std::size_t i = job.first; i < end; i += job.stride) {
                         if (mode == Mode::partition)
-                            check(i % workers == job.worker, "unstable partition");
+                            check(i >= n * job.worker / std::min(n, workers) &&
+                                  i < n * (job.worker+1) / std::min(n, workers), "unstable partition");
                         ++visits.at((job.group * n + i)*nodes + job.node);
                     }
                 }

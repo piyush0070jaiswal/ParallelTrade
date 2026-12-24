@@ -1,0 +1,132 @@
+      Start 51: dag_repeat
+ 1/59 Test #51: dag_repeat .......................   Passed    3.05 sec
+      Start 52: parallel_cli
+ 2/59 Test #47: dag_scale ........................   Passed    4.81 sec
+      Start 32: adaptive_repeat
+ 3/59 Test #52: parallel_cli .....................   Passed    2.46 sec
+      Start 37: pool_scale
+ 4/59 Test #32: adaptive_repeat ..................   Passed    1.04 sec
+      Start 12: full_session
+ 5/59 Test #37: pool_scale .......................   Passed    1.92 sec
+      Start 50: dag_cancel
+ 6/59 Test #12: full_session .....................   Passed    1.78 sec
+      Start 53: serial_cli
+ 7/59 Test #50: dag_cancel .......................   Passed    0.26 sec
+      Start 24: adaptive_split
+ 8/59 Test #24: adaptive_split ...................   Passed    0.09 sec
+      Start 41: pool_repeat
+ 9/59 Test #53: serial_cli .......................   Passed    1.20 sec
+      Start 31: adaptive_cancel
+10/59 Test #41: pool_repeat ......................   Passed    1.09 sec
+      Start 30: adaptive_failure
+11/59 Test #31: adaptive_cancel ..................   Passed    0.30 sec
+      Start 46: partition_repeat
+12/59 Test #30: adaptive_failure .................   Passed    0.29 sec
+      Start 49: dag_failure
+13/59 Test #49: dag_failure ......................   Passed    0.38 sec
+      Start 28: adaptive_transition
+14/59 Test #46: partition_repeat .................   Passed    0.88 sec
+      Start 40: pool_cancel
+15/59 Test #28: adaptive_transition ..............   Passed    0.48 sec
+      Start 54: cli
+16/59 Test #40: pool_cancel ......................   Passed    0.18 sec
+      Start 39: pool_failure
+17/59 Test #54: cli ..............................   Passed    0.25 sec
+      Start 26: adaptive_disabled
+18/59 Test #26: adaptive_disabled ................   Passed    0.07 sec
+      Start 38: pool_contention
+19/59 Test #38: pool_contention ..................   Passed    0.03 sec
+      Start 35: dag_pressure
+20/59 Test #39: pool_failure .....................   Passed    0.22 sec
+      Start 45: partition_cancel
+21/59 Test #45: partition_cancel .................   Passed    0.04 sec
+      Start 25: adaptive_steal
+22/59 Test #35: dag_pressure .....................   Passed    0.07 sec
+      Start 34: dag_trace
+23/59 Test #25: adaptive_steal ...................   Passed    0.04 sec
+      Start 29: adaptive_contention
+24/59 Test #34: dag_trace ........................   Passed    0.03 sec
+      Start 42: partition_scale
+25/59 Test #29: adaptive_contention ..............   Passed    0.02 sec
+      Start 36: dag_branches
+26/59 Test #36: dag_branches .....................   Passed    0.01 sec
+      Start 43: partition_contention
+27/59 Test #43: partition_contention .............   Passed    0.02 sec
+      Start 44: partition_failure
+28/59 Test #44: partition_failure ................   Passed    0.02 sec
+      Start 48: dag_contention
+29/59 Test #42: partition_scale ..................   Passed    0.08 sec
+      Start 27: adaptive_auto
+30/59 Test #48: dag_contention ...................   Passed    0.02 sec
+      Start 22: adaptive_local
+31/59 Test #27: adaptive_auto ....................   Passed    0.02 sec
+      Start 23: adaptive_batch
+32/59 Test #22: adaptive_local ...................   Passed    0.03 sec
+      Start 10: configuration
+33/59 Test #23: adaptive_batch ...................   Passed    0.02 sec
+      Start 14: serial_balances
+34/59 Test #10: configuration ....................   Passed    0.02 sec
+      Start 17: serial_cutoff
+35/59 Test #14: serial_balances ..................   Passed    0.01 sec
+      Start 11: boundaries
+36/59 Test #17: serial_cutoff ....................   Passed    0.01 sec
+      Start 18: serial_future
+37/59 Test #11: boundaries .......................   Passed    0.01 sec
+      Start  9: completeness
+38/59 Test #18: serial_future ....................   Passed    0.02 sec
+39/59 Test  #9: completeness .....................   Passed    0.01 sec
+      Start 15: serial_contention
+      Start  6: prices
+40/59 Test #15: serial_contention ................   Passed    0.01 sec
+      Start 13: serial_signals
+41/59 Test  #6: prices ...........................   Passed    0.01 sec
+      Start  1: groups
+42/59 Test #13: serial_signals ...................   Passed    0.01 sec
+      Start 16: serial_gaps
+43/59 Test  #1: groups ...........................   Passed    0.02 sec
+      Start 20: serial_safety
+44/59 Test #16: serial_gaps ......................   Passed    0.02 sec
+      Start 21: serial_repeated_trades
+45/59 Test #20: serial_safety ....................   Passed    0.02 sec
+      Start  4: malformed
+46/59 Test #21: serial_repeated_trades ...........   Passed    0.01 sec
+      Start  3: ordering
+47/59 Test  #4: malformed ........................   Passed    0.01 sec
+      Start 19: serial_exit_first
+48/59 Test  #3: ordering .........................   Passed    0.01 sec
+      Start  8: duplicates
+49/59 Test #19: serial_exit_first ................   Passed    0.01 sec
+      Start 33: dag_compiler
+50/59 Test #33: dag_compiler .....................   Passed    0.01 sec
+      Start  5: numbers
+51/59 Test  #8: duplicates .......................   Passed    0.01 sec
+      Start  7: timestamps
+52/59 Test  #5: numbers ..........................   Passed    0.02 sec
+      Start  2: events
+53/59 Test  #7: timestamps .......................   Passed    0.02 sec
+      Start 55: offline_equivalence
+54/59 Test  #2: events ...........................   Passed    0.02 sec
+      Start 56: offline_causality
+55/59 Test #56: offline_causality ................   Passed    0.01 sec
+      Start 57: offline_batch
+56/59 Test #57: offline_batch ....................   Passed    0.05 sec
+      Start 58: offline_errors
+57/59 Test #58: offline_errors ...................   Passed    0.01 sec
+      Start 59: batch_cli
+58/59 Test #59: batch_cli ........................   Passed    0.01 sec
+59/59 Test #55: offline_equivalence ..............   Passed    1.55 sec
+
+100% tests passed out of 59
+
+Total Test time (real) =  12.35 sec
+
+50 sessions matched in all six modes {'decisions': 25331, 'trades': 1322, 'rejections': 1641}
+All six modes matched. Checked 3000 robust filters, 258 buy requests and four accounts.
+Offline samples, chart, keyboard, inspection, traces, performance and invalid states passed
+Folder import, missing reference, rejection, missing trace, controlled, stale and truncated runs passed
+Three viewport widths passed with zero network requests and zero page errors
+Verified all modes, separate trace, exact cash, rejection and downloaded records.
+Header and OHLC errors recovered. INR conversion and serial without tracing passed.
+Mobile 500-symbol replay passed with no page errors.
+Precompute, robust31 and batch passed.
+Native + IPO sample matched portable serial. 86 trades and 9998400 paise final cash.

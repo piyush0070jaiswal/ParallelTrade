@@ -1,0 +1,50 @@
+{
+  "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+  "flags": "-O3 -DNDEBUG",
+  "machine": "x86_64",
+  "system": "Linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "python": "3.12.14",
+  "strategy": [
+    "breakout",
+    "robust31"
+  ],
+  "seed": 1601,
+  "minutes": 375,
+  "repeats": 9,
+  "workers": [
+    1,
+    2,
+    4
+  ],
+  "queue_capacity": 4096,
+  "modes": [
+    "serial",
+    "precompute",
+    "adaptive",
+    "partition",
+    "batch"
+  ],
+  "sizes": [
+    500
+  ],
+  "pace_us": 0,
+  "stress_rounds": 0,
+  "workload": "Burst",
+  "PT_IPO": "OFF",
+  "PT_NATIVE": "OFF",
+  "cpu_max": "400000 100000",
+  "timing": "Wall time of full simulate or simulate_batch call, including thread setup, excluding input, export and verification",
+  "warmups_per_case": 1,
+  "batch_cash_paise": [
+    1000000,
+    2000000,
+    3000000,
+    4000000,
+    5000000,
+    6000000,
+    7000000,
+    8000000
+  ],
+  "input_sha256": "d1b57650f83558e257bec62f91a1520b89e35f39fe7e2b2795024c720ad5c6df"
+}

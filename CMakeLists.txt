@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ParallelTrade VERSION 0.6.0 LANGUAGES CXX)
+project(ParallelTrade VERSION 0.8.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(replay src/replay/session.cpp src/replay/events.cpp)
@@ -7,10 +7,27 @@ target_include_directories(replay PUBLIC src)
 target_compile_features(replay PUBLIC cxx_std_20)
 find_package(Threads REQUIRED)
 add_library(simulation src/scheduler/graph.cpp src/scheduler/workers.cpp src/metrics/report.cpp
+    src/simulation/precompute.cpp src/simulation/batch.cpp
     src/ledger/account.cpp src/simulation/serial.cpp src/simulation/export.cpp src/simulation/compare.cpp)
 target_link_libraries(simulation PUBLIC replay Threads::Threads)
 add_executable(paralleltrade src/main.cpp)
 target_link_libraries(paralleltrade PRIVATE simulation)
+
+option(PT_NATIVE "Optimize for this CPU (non-portable)" OFF)
+option(PT_IPO "Link-time optimization in Release" OFF)
+if(PT_NATIVE AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    foreach(target IN ITEMS replay simulation paralleltrade)
+        target_compile_options(${target} PRIVATE $<$<CONFIG:Release>:-march=native>)
+    endforeach()
+endif()
+if(PT_IPO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT supported OUTPUT details)
+    if(NOT supported)
+        message(FATAL_ERROR "IPO unavailable: ${details}")
+    endif()
+    set_property(TARGET simulation replay paralleltrade PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)
@@ -59,4 +76,18 @@ if(BUILD_TESTING)
     add_test(NAME cli COMMAND "${CMAKE_COMMAND}"
         "-Dprogram=$<TARGET_FILE:paralleltrade>" "-Dfixture=${fixture}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli.cmake")
+endif()
+
+add_executable(speed tools/speed.cpp)
+target_link_libraries(speed PRIVATE simulation)
+if(BUILD_TESTING)
+    add_executable(offline_tests tests/offline_tests.cpp)
+    target_link_libraries(offline_tests PRIVATE simulation)
+    foreach(case IN ITEMS equivalence causality batch errors sparse)
+        add_test(NAME offline_${case} COMMAND offline_tests ${case})
+        set_tests_properties(offline_${case} PROPERTIES TIMEOUT 30)
+    endforeach()
+    add_test(NAME batch_cli COMMAND paralleltrade batch --input "${fixture}"
+             --balances-paise 0,160000,10000000 --workers 2)
+    set_tests_properties(batch_cli PROPERTIES PASS_REGULAR_EXPRESSION "2,breakout,10000000")
 endif()

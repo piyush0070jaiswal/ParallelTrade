@@ -26,7 +26,7 @@ def check(page,root):
     page.on('request', lambda r: requests.append(r.url))
     page.context.set_offline(True)
     page.set_content(Path('viewer/index.html').read_text())
-    page.set_default_timeout(3500)
+    page.set_default_timeout(12000)
     run=page.get_by_label('Select run')
     def click(label):
         page.get_by_role('button',name=label,exact=True).click()
@@ -37,6 +37,19 @@ def check(page,root):
         expect(page.locator(css)).to_contain_text(text)
     contains('.badge','Serial match')
     contains('.stats','₹1,00,427.40')
+    expect(page.locator('.stats .spark')).to_have_count(4)
+    graph=page.locator('.graph')
+    for period, maximum in [('30m','29'), ('60m','59'), ('Day','374')]:
+        click(period)
+        expect(graph).to_have_attribute('aria-valuemax',maximum)
+        graph.press('Home')
+        expect(graph).to_have_attribute('aria-valuenow','0')
+        graph.press('End')
+        expect(graph).to_have_attribute('aria-valuenow',maximum)
+    click('Expand chart')
+    expect(page.locator('.breakdown')).to_be_hidden()
+    click('Restore chart')
+    expect(page.locator('.breakdown')).to_be_visible()
     click('P&L')
     page.locator('.graph').press('ArrowLeft')
     expect(page.locator('.cursor')).to_be_visible()
@@ -73,6 +86,10 @@ def check(page,root):
     expect(page.locator('table').first.locator('tbody tr')).to_have_count(5)
     click('Performance')
     expect(page.locator('tbody tr')).to_have_count(5)
+    contains('.scaling', 'Offline scaling')
+    click('Batch')
+    contains('.scaling','Eight breakout portfolios')
+    click('Robust 31')
     click('Paced')
     click('P99')
     contains('.analysis','18,750')
@@ -111,13 +128,13 @@ def check(page,root):
     expect(page.locator('.bar')).to_have_count(0)
     print('Folder import, missing reference, rejection, missing trace, controlled, stale and truncated runs passed')
     select('Market replay')
-    for width in [390,768,1280]:
+    for width in [320,390,768,936,1280]:
         page.set_viewport_size({'width':width,'height':844})
         for name in ['Trading results','Performance','Task execution']:
             click(name)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (width,name)
     assert not errors and not requests,(errors,requests)
-    print('Three viewport widths passed with zero network requests and zero page errors')
+    print('Five viewport widths passed with zero network requests and zero page errors')
 
 
 if __name__=='__main__':

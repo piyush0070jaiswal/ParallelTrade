@@ -17,7 +17,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
-MODES = ("serial", "pool", "partition", "dag", "adaptive")
+MODES = ("serial", "pool", "partition", "dag", "adaptive", "precompute")
 HEADER = "start_ist,symbol,open_p,high_p,low_p,close_p,volume"
 MAX_BYTES = 20 * 1024**2
 MAX_ROWS = 200_000
@@ -76,10 +76,14 @@ def normalize(content, dest):
 def options(query):
     params = parse_qs(query, keep_blank_values=True, max_num_fields=8)
     allowed = {"mode","cash","workers","capacity","trace","all","steal"}
+    params.setdefault("strategy", ["breakout"])
+    allowed.add("strategy")
     if set(params) != allowed or any(len(v)!=1 for v in params.values()):
         raise ValueError("Missing or repeated simulation settings.")
     p = {k:v[0] for k,v in params.items()}
-    if p["mode"] not in MODES or any(p[k] not in ("0","1") for k in ("trace","all","steal")):
+    if p["strategy"] not in ("breakout", "robust31"):
+        raise ValueError("Unknown strategy.")
+    if p["mode"] not in (*MODES, "batch") or any(p[k] not in ("0","1") for k in ("trace","all","steal")):
         raise ValueError("Check execution mode and switches.")
     for key, lo, hi in [("workers",1,64), ("capacity",1,65536), ("cash",0,2**63-1)]:
         if not re.fullmatch("[0-9]{1,19}",p[key]) or not lo<=int(p[key])<=hi:
@@ -92,6 +96,29 @@ def run_engine(*args):
     if result.returncode:
         error = (result.stderr or result.stdout).decode("utf-8","replace").strip()
         raise ValueError(error[:750] or "Engine failed to finish the replay.")
+    return result.stdout.decode("utf-8")
+
+
+def compare_batch(source, params):
+    unit = int(params["cash"])
+    if not 0 < unit <= (2**63-1)//8:
+        raise ValueError("Choose a positive starting amount that can be multiplied by eight.")
+    balances = ",".join(str(unit*i) for i in range(1, 9))
+
+    def compute(workers):
+        raw = run_engine("batch", "--input", source, "--workers", workers,
+                         "--strategy", params["strategy"], "--balances-paise", balances)
+        rows = list(csv.DictReader(io.StringIO(raw)))
+        if len(rows) != 8:
+            raise ValueError("Incomplete batch.")
+        return rows
+
+    serial, parallel = compute("1"), compute(params["workers"])
+    for a, b in zip(serial, parallel):
+        if any(a[k] != b[k] for k in ("index","strategy","initial_p","final_p","pnl_p","trades")):
+            raise ValueError("Batch summaries differ from serial.")
+    return json.dumps(dict(serial_ns=serial[0]["batch_ns"], rows=parallel)).encode()
+
 
 
 def simulate(content, params):
@@ -102,6 +129,8 @@ def simulate(content, params):
         source = folder / "market.csv"
         n = normalize(content, source)
         mode = params["mode"]
+        if mode == "batch":
+            return compare_batch(source, params)
         if n>50000 and mode=="dag" and params["trace"]=="1":
             raise ValueError("For a DAG trace, choose up to 50,000 bars or clear Capture task trace.")
         runs = [(m, False) for m in MODES if m in ("serial",mode) or params["all"]=="1"]
@@ -114,7 +143,7 @@ def simulate(content, params):
                 name = variant + ("-trace" if trace else "")
                 dest = folder / name
                 args = ["simulate","--input",source,"--mode",variant,"--cash-paise",params["cash"],
-                        "--output",dest]
+                        "--strategy",params["strategy"],"--output",dest]
                 if variant!="serial":
                     args.extend(["--workers",params["workers"],"--queue-capacity",params["capacity"]])
                 if variant=="adaptive":
@@ -170,7 +199,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.server.transfer:
                 data=data.replace(b"<head>",b'<head><meta name="project-download">',1)
             return self.send(200,data,"text/html; charset=utf-8")
-        assets = {"/template.csv":ROOT/"fixtures/two_symbols.csv"}
+        assets = {"/template.csv": ROOT/"fixtures/two_symbols.csv",
+                  "/breakout-day.csv": ROOT/"fixtures/breakout-day.csv"}
         if self.server.transfer:
             for file in ("trading.zip","files.json","index.html"):
                 assets["/download" if file=="index.html" else "/"+file]=self.server.transfer/file
@@ -207,7 +237,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.fail(500,"The engine could not start or write its output. Check the build and disk space.")
         finally:
             SLOT.release()
-        self.send(200,data,"application/zip")
+        self.send(200,data,"application/json" if params["mode"]=="batch" else "application/zip")
 
 
 def main():

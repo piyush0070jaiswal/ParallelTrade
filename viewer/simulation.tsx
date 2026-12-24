@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, CloudUpload, Download, FileSpreadsheet, LoaderCircle, Play, X } from 'lucide-react'
 import { strFromU8, unzipSync } from 'fflate'
-import { parse, verify, templates, type Run, label } from './data'
+import { parse, verify, templates, type Run, label, money, type Row } from './data'
 
 export const engine = document.querySelector<HTMLMetaElement>('meta[name=engine]')?.content
 const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
@@ -10,6 +10,7 @@ const presets = {
   'competing_cash.csv': 'Competing cash',
   'burst500.csv': '500 symbols',
   'day.csv': 'Full day',
+  'breakout-day.csv': 'Breakout benchmark',
 }
 export type Batch = { runs: Run[]; file: string; url: string; count: number; selected: number }
 
@@ -64,6 +65,10 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
   const [file, choose] = useState<File | null>(null),
     [cash, setCash] = useState('100000'),
     [mode, setMode] = useState('adaptive')
+  const [strategy, setStrategy] = useState('breakout')
+  const [report, setReport] = useState<{serial_ns: string; rows: Row[]} | null>(null)
+  const [loading, setLoading] = useState(false)
+  const batchMode = mode === 'batch'
   const [trace, setTrace] = useState(true),
     [compare, setCompare] = useState(true),
     [steal, setSteal] = useState(true)
@@ -90,7 +95,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
   }
   const simulate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!engine || running) return
+    if (!engine || running || loading) return
     if (!file) {
       setError('Choose a CSV or use a sample first.')
       return
@@ -102,7 +107,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
     const [whole, frac = ''] = cash.split('.')
     const paise = (BigInt(whole) * 100n + BigInt(frac.padEnd(2, '0'))).toString()
     const params = new URLSearchParams({
-      mode,
+      mode, strategy,
       workers: parallel ? workers : '1',
       capacity: parallel ? capacity : '4096',
       cash: paise,
@@ -110,6 +115,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
       trace: trace ? '1' : '0',
       steal: steal ? '1' : '0',
     })
+    setReport(null)
     setRunning(true)
     setError('')
     controller.current = new AbortController()
@@ -121,6 +127,10 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
         signal: controller.current.signal,
       })
       if (!response.ok) throw Error((await response.json()).error || 'Simulation failed.')
+      if (batchMode) {
+        setReport(await response.json())
+        return
+      }
       if (!response.headers.get('Content-Type')?.startsWith('application/zip'))
         throw Error('Reload this dashboard to reconnect to the engine.')
       const result = await decode(await response.blob(), file.name, mode, trace)
@@ -165,7 +175,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
               <i />
               {local ? 'Local C++ engine' : 'Cloud C++ engine'} · Paper trading
             </p>
-            <fieldset disabled={running}>
+            <fieldset disabled={running || loading} onChange={() => setReport(null)}>
               <input
                 type="file"
                 accept=".csv,text/csv"
@@ -202,9 +212,30 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                 <select
                   aria-label="Use a sample"
                   value=""
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const name = e.target.value
-                    if (name) {
+                    if (name === 'breakout-day.csv') {
+                      setLoading(true)
+                      setError('')
+                      choose(null)
+                      const request = new AbortController()
+                      controller.current = request
+                      try {
+                        const response = await fetch('/breakout-day.csv', {signal: request.signal})
+                        if (!response.ok) throw Error()
+                        accept(new File([await response.blob()], name))
+                        setMode('precompute')
+                        setStrategy('breakout')
+                        setWorkers('2')
+                        setCash('100000')
+                        setCompare(false)
+                        setTrace(false)
+                      } catch {
+                        if (!request.signal.aborted) setError('Could not load the benchmark CSV.')
+                      } finally {
+                        setLoading(false)
+                      }
+                    } else if (name) {
                       accept(new File([templates[name]], name))
                       setCash(name === 'competing_cash.csv' ? '1600' : '100000')
                     }
@@ -222,6 +253,10 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                   CSV template
                 </a>
               </div>
+              {loading && <p role="status">Loading 187,500 bars…</p>}
+              {file?.name === 'breakout-day.csv' &&
+                <p>500 symbols × 375 minutes. This preset starts with two workers and the original
+                  breakout rule. Serial runs automatically for comparison.</p>}
               <details>
                 <summary>CSV format and units</summary>
                 <p>
@@ -238,7 +273,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                 <label>
                   Execution mode
                   <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                    {['adaptive', 'dag', 'partition', 'pool', 'serial'].map((x) => (
+                    {['adaptive', 'precompute', 'batch', 'dag', 'partition', 'pool', 'serial'].map((x) => (
                       <option value={x} key={x}>
                         {label(x)}
                       </option>
@@ -246,7 +281,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                   </select>
                 </label>
                 <label>
-                  Starting cash (₹)
+                  {batchMode ? 'Cash increment (₹)' : 'Starting cash (₹)'}
                   <input
                     inputMode="decimal"
                     required
@@ -268,7 +303,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                         onChange={(e) => setWorkers(e.target.value)}
                       />
                     </label>
-                    <label>
+                    {!batchMode && (mode !== 'precompute' || compare) && <label>
                       Queue capacity
                       <input
                         type="number"
@@ -278,17 +313,28 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                         value={capacity}
                         onChange={(e) => setCapacity(e.target.value)}
                       />
-                    </label>
+                    </label>}
                   </>
                 )}
+                <label style={{gridColumn: '1 / -1'}}>
+                  Strategy
+                  <select aria-label="Strategy" value={strategy} onChange={(e) => setStrategy(e.target.value)}>
+                    <option value="breakout">Breakout</option>
+                    <option value="robust31">Breakout + robust filter (31 bars)</option>
+                  </select>
+                </label>
               </div>
+              {strategy === 'robust31' && <p>Requires 31 prior closes. Use Full day to see entries.
+                Price must exceed the median by more than twice the median absolute deviation.</p>}
+              {batchMode ? <p>Test eight independent portfolios with 1–8 times the cash increment.
+                Compare sequential execution with up to eight parallel workers.</p> : <>
               <label className="option">
                 <input
                   type="checkbox"
                   checked={compare}
                   onChange={(e) => setCompare(e.target.checked)}
                 />
-                Compare all five modes
+                Compare all six modes
               </label>
               <label className="option">
                 <input type="checkbox" checked={trace} onChange={(e) => setTrace(e.target.checked)} />
@@ -300,7 +346,21 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                   Enable work stealing in Adaptive
                 </label>
               )}
+              </>}
             </fieldset>
+            {batchMode && report && <section className="batchReport" role="status">
+              <h3>8 portfolio summaries matched</h3>
+              <p>Serial {(+report.serial_ns / 1e6).toFixed(2)} ms · {report.rows[0].workers} workers{' '}
+                {(+report.rows[0].batch_ns / 1e6).toFixed(2)} ms ·{' '}
+                <b>{(+report.serial_ns / +report.rows[0].batch_ns).toFixed(2)}×</b> · one trial</p>
+              <div style={{overflowX: 'auto'}}><table>
+                <thead><tr><th>Starting cash</th><th>Final value</th><th>P&amp;L</th><th>Trades</th></tr></thead>
+                <tbody>{report.rows.map(r => <tr key={r.index}>
+                  <td>{money(r.initial_p)}</td><td>{money(r.final_p)}</td>
+                  <td>{money(r.pnl_p, true)}</td><td>{r.trades}</td>
+                </tr>)}</tbody>
+              </table></div>
+            </section>}
             <p>
               {local
                 ? 'The CSV stays on this computer.'
@@ -313,7 +373,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                 {error}
               </div>
             )}
-            <button className="import start" type="submit" disabled={running}>
+            <button className="import start" type="submit" disabled={running || loading}>
               {running ? (
                 <>
                   <LoaderCircle className="spin" size={16} />

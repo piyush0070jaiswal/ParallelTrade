@@ -1,5 +1,7 @@
 #include "simulation/serial.hpp"
 #include "ledger/account.hpp"
+#include "simulation/precompute.hpp"
+#include "strategy/robust.hpp"
 #include "scheduler/workers.hpp"
 #include "metrics/report.hpp"
 
@@ -14,6 +16,8 @@ Result simulate(const Session& session, Paise cash, const Execution& options) {
         (options.mode == Mode::serial && options.workers != 1))
         throw std::invalid_argument("require 1-256 workers (serial uses 1) and positive queue capacity");
     // Compile and validate once, before creating workers or applying any open.
+    const bool offline = options.mode == Mode::precompute;
+    if (offline && options.pace_us) throw std::invalid_argument("precompute requires unpaced input");
     const bool adaptive = options.mode == Mode::adaptive;
     const auto nodes = (options.mode == Mode::dag || adaptive) ? breakout_graph().nodes.size() : 1;
     Result result{cash, {}, {}, {}, {}};
@@ -25,12 +29,13 @@ Result simulate(const Session& session, Paise cash, const Execution& options) {
     auto& m = result.metrics;
     m.pace_us = options.pace_us;
     m.stress_rounds = options.stress_rounds;
+    m.robust = options.robust;
     m.mode = options.mode;
-    m.workers = options.workers;
-    m.capacity = options.mode == Mode::serial ? 0 : options.capacity;
+    m.workers = offline ? std::min(options.workers, session.groups.size()) : options.workers;
+    m.capacity = offline || options.mode == Mode::serial ? 0 : options.capacity;
     m.latency_ns.reserve(count * session.groups.size());
     if (options.trace) {
-        const auto jobs = m.mode == Mode::partition ? std::min(count, m.workers) : count;
+        const auto jobs = offline ? 1 : m.mode == Mode::partition ? std::min(count, m.workers) : count;
         if (jobs > options.trace_budget / sizeof(Task) / nodes / session.groups.size())
             throw std::invalid_argument("trace exceeds buffer budget, reduce session or raise --budget-mib");
         const auto limit = jobs * nodes * session.groups.size();
@@ -39,7 +44,7 @@ Result simulate(const Session& session, Paise cash, const Execution& options) {
     }
 
     // Destruction joins the team before any referenced snapshot or slot is released.
-    Workers team(options, history, candidates, m);
+    Workers team(session, options, history, candidates, m);
     std::stop_callback on_stop(options.stop, [&]{ team.cancel(); });
     const auto check_stop = [&] {
         if (options.stop.stop_requested() || (options.interrupted && options.interrupted()))
@@ -53,7 +58,11 @@ Result simulate(const Session& session, Paise cash, const Execution& options) {
     }
     const auto cpu = process_seconds();
     const auto origin = Clock::now();
-    for (std::size_t i = 0; i < session.groups.size(); ++i) {
+    if (offline) {
+        precompute(session, options, result, account, origin);
+    }
+    const auto streaming_minutes = offline ? 0 : session.groups.size();
+    for (std::size_t i = 0; i < streaming_minutes; ++i) {
         check_stop();
         // Absolute deadlines avoid compounding scheduler jitter. Include pacing in wall time.
         if (options.pace_us && i) {
@@ -81,6 +90,7 @@ Result simulate(const Session& session, Paise cash, const Execution& options) {
                 const auto start = options.trace ? ns_since(origin) : 0;
                 if (options.stress_rounds) cpu_load(bar.close, options.stress_rounds);
                 candidates[bar.symbol] = evaluate(bar, history[bar.symbol]);
+                if (options.robust) candidates[bar.symbol].confirmed = robust_breakout(session, i, bar);
                 if (options.trace) {
                     auto& t = m.tasks[i*count + bar.symbol];
                     t = {i, bar.symbol, count, 0, 0, start, start, ns_since(origin)};

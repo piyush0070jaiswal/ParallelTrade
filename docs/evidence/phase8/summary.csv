@@ -1,0 +1,11 @@
+workload,mode,workers,repeats,median_ms,q1_ms,q3_ms,speedup,wins
+day,serial,1,32,24.532,23.2777,27.2794,1.0,0
+day,precompute,1,32,26.4753,21.8953,28.7761,0.9266,14
+day,precompute,2,32,18.1203,15.749,23.2214,1.3538,25
+day,precompute,4,32,21.0504,14.4248,26.1017,1.1654,21
+sample,serial,1,32,0.2634,0.2245,0.3305,1.0,0
+sample,precompute,1,32,0.2225,0.2033,0.2714,1.1839,22
+sample,precompute,2,32,0.2746,0.2306,0.4026,0.9592,15
+sample,precompute,4,32,0.4011,0.2984,0.5977,0.6568,6
+cli,serial,1,8,653.475,558.5312,708.9167,1.0,0
+cli,precompute,4,8,432.6196,395.2294,471.6664,1.5105,7

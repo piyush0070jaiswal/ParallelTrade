@@ -53,7 +53,7 @@ def describe(build, args):
                     if s.startswith("model name")), cpu)
     return dict(compiler=compiler.splitlines()[0], flags=flags.strip(), machine=platform.machine(),
                 system=platform.system(), cpu=cpu, python=platform.python_version(),
-                seed=args.seed, minutes=args.minutes, repeats=args.repeats, workers=args.workers,
+                strategy=args.strategy, seed=args.seed, minutes=args.minutes, repeats=args.repeats, workers=args.workers,
                 queue_capacity=args.capacity, modes=args.modes, sizes=args.sizes, pace_us=args.pace_us, stress_rounds=args.stress_rounds,
                 workload="CPU stress" if args.stress_rounds else "Paced" if args.pace_us else "Burst")
 
@@ -89,8 +89,9 @@ def main():
     parser.add_argument("--minutes", type=int, default=375)
     parser.add_argument("--seed", type=int, default=317)
     parser.add_argument("--workers", type=int, nargs="+", default=[1, 2, 4])
-    parser.add_argument("--modes", nargs="+", choices=["pool", "partition", "dag", "adaptive"],
+    parser.add_argument("--modes", nargs="+", choices=["pool", "partition", "dag", "adaptive", "precompute"],
                         default=["pool", "partition", "dag", "adaptive"])
+    parser.add_argument("--strategy", choices=["breakout", "robust31"], default="breakout")
     parser.add_argument("--capacity", type=int, default=4096)
     parser.add_argument("--sizes", type=int, nargs="+", default=[1, 50, 500])
     group = parser.add_mutually_exclusive_group()
@@ -102,6 +103,8 @@ def main():
     if not (6 <= args.minutes <= 375 and args.repeats >= 1 and args.capacity > 0
             and all(1 <= w <= 256 for w in args.workers)):
         parser.error("Require 6–375 minutes, positive repeats and capacity, and 1–256 workers.")
+    if args.pace_us and "precompute" in args.modes:
+        parser.error("Precompute requires unpaced input")
     program = args.build.resolve() / "paralleltrade"
     metadata = describe(args.build, args)
     out = args.output
@@ -121,7 +124,7 @@ def main():
             offset = trial % len(variants)
             for mode, workers in variants[offset:] + variants[:offset]:
                 dest = root / f"{trial}-{mode}-{workers}"
-                cmd = [program, "simulate", "--mode", mode, "--input", data, "--output", dest]
+                cmd = [program, "simulate", "--strategy", args.strategy, "--mode", mode, "--input", data, "--output", dest]
                 if args.pace_us:
                     cmd += ["--pace-us", str(args.pace_us)]
                 if args.stress_rounds:
@@ -133,7 +136,7 @@ def main():
                     metrics, = csv.DictReader(f)
                 if (metrics.get("controlled","0") != "0" or metrics["trace"] != "0" or int(metrics["samples"]) != n * args.minutes
                         or int(metrics["elapsed_ns"]) <= 0 or metrics["mode"] != mode
-                        or int(metrics["workers"]) != workers):
+                        or int(metrics["workers"]) != (min(workers,args.minutes) if mode=="precompute" else workers)):
                     raise ValueError(f"Invalid measurements at {dest}")
                 report = subprocess.check_output([program, "compare", "--reference", reference,
                                                   "--candidate", dest, "--output", dest / "comparison.txt"],

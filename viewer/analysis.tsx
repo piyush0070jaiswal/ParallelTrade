@@ -1,3 +1,4 @@
+import { Scaling } from './scaling'
 import { Timeline, Transfers } from './timeline'
 import { useState } from 'react'
 import { Activity, Clock3, GitFork, Layers, ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -21,6 +22,7 @@ function localComparison(run: Run, runs: Run[]) {
     const key =
       m.mode === 'serial'
         ? 'Serial'
+        : m.mode === 'precompute' ? 'Precompute · ' + m.workers + 'w'
         : label(m.mode) +
           ' · ' +
           m.workers +
@@ -64,6 +66,7 @@ export function Performance({ run, runs }: { run: Run; runs: Run[] }) {
     : localComparison(run, runs)
   const field = metric === 'Time' ? 'elapsed_ms' : metric === 'Throughput' ? 'bars_per_second' : 'p99_us'
   const max = Math.max(...rows.map((r) => +r[field]))
+  const metricName = metric === 'Time' ? 'execution time' : metric === 'P99' ? 'P99 latency' : 'throughput'
   return (
     <>
       <div className="stats">
@@ -99,6 +102,7 @@ export function Performance({ run, runs }: { run: Run; runs: Run[] }) {
           tone="amber"
         />
       </div>
+      {demo && <Scaling />}
       <section className="box analysis">
         <div className="between wrap">
           <h2>
@@ -131,6 +135,10 @@ export function Performance({ run, runs }: { run: Run; runs: Run[] }) {
             candidates from the same machine and build.
           </p>
         )}
+        {rows.some((r) => r.mode === 'precompute') && (
+          <p>Precompute times each decision from replay start until its outcome is final. Workers can
+            finish independent holds early. Other modes time from each minute’s evaluation. Compare total time.</p>
+        )}
         {rows.length > 0 && (
           <div className="flex positive">
             <CheckCircle2 size={16} />
@@ -144,10 +152,7 @@ export function Performance({ run, runs }: { run: Run; runs: Run[] }) {
         {rows.length > 1 && (
           <>
             <div className="between wrap subhead">
-              <h2>
-                Median{' '}
-                {metric === 'Time' ? 'execution time' : metric === 'P99' ? 'P99 latency' : 'throughput'}
-              </h2>
+              <h2>{run.source === 'Simulation' ? label(metricName) : 'Median ' + metricName}</h2>
               <Switch items={['Time', 'Throughput', 'P99']} value={metric} set={setMetric} />
             </div>
             {rows.map((r, i) => (
@@ -158,7 +163,7 @@ export function Performance({ run, runs }: { run: Run; runs: Run[] }) {
                     style={{
                       width: (100 * +r[field]) / max + '%',
                       background:
-                        r.mode === 'adaptive' ? '#009973' : r.mode === 'serial' ? '#29495e' : '#aabdd0',
+                        r.mode === 'serial' ? '#9fadc4' : r.mode === 'precompute' ? '#365df3' : r.mode === 'adaptive' ? '#0ca989' : '#90b1fc',
                     }}
                   />
                 </div>

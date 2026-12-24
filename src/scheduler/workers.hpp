@@ -18,12 +18,14 @@ class Workers {
         const Group* input;
         std::size_t group, first, stride;
         Task* trace;
+        std::size_t last = 0; // exclusive, zero means full width
         std::size_t node = max_nodes; // sentinel for whole-symbol jobs
     };
     struct Queue {
         std::condition_variable ready;
         std::deque<Job> jobs;
     };
+    const Session& session_;
     const Execution& options_;
     const std::vector<History>& history_;
     std::vector<Checks>& slots_;
@@ -55,7 +57,7 @@ class Workers {
     void check_running() const;
     void join();
 public:
-    Workers(const Execution&, const std::vector<History>&, std::vector<Checks>&, Measurements&);
+    Workers(const Session&, const Execution&, const std::vector<History>&, std::vector<Checks>&, Measurements&);
     ~Workers();
     void cancel();
     void calibrate();

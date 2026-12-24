@@ -97,6 +97,6 @@ if __name__ == "__main__":
         initial, bars, records = generate(rng)
         serial = run(initial, records, "serial")
         totals.update(verify(initial, bars, serial))
-        for mode in ("pool", "partition", "dag", "adaptive"):
+        for mode in ("pool", "partition", "dag", "adaptive", "precompute"):
             assert run(initial, records, mode) == serial, (case, mode)
-    print("50 sessions matched in all five modes", dict(totals))
+    print("50 sessions matched in all six modes", dict(totals))

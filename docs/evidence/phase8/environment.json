@@ -1,0 +1,41 @@
+{
+  "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
+  "flags": "-O3 -DNDEBUG",
+  "machine": "x86_64",
+  "system": "Linux",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "python": "3.12.14",
+  "strategy": "breakout",
+  "seed": 1601,
+  "minutes": 375,
+  "repeats": 32,
+  "workers": [
+    1,
+    2,
+    4
+  ],
+  "queue_capacity": 4096,
+  "modes": [
+    "serial",
+    "precompute"
+  ],
+  "sizes": [
+    500
+  ],
+  "pace_us": 0,
+  "stress_rounds": 0,
+  "workload": "Burst",
+  "cli_repeats": 8,
+  "cpu_max": "400000 100000",
+  "warmups_per_case": 1,
+  "PT_IPO": "OFF",
+  "PT_NATIVE": "OFF",
+  "input_sha256": "d1b57650f83558e257bec62f91a1520b89e35f39fe7e2b2795024c720ad5c6df",
+  "sample_sha256": "a44b53a1ef820cf1895e79e8187958d54001967b6d59ba07d3d22853e5bbe0ad",
+  "business_sha256": {
+    "decisions": "0473302b5f6b6a71802630b478476e097c78c2b1ac0820ec88c2f9fce3cb2f94",
+    "ledger": "31989f27883592dd9f7af373f70014fcb4728e2626f10bbd8290fab6bbd21b0f",
+    "trades": "b14636b8bbafa37c58467a2ae8e351717e0c29b1c4fe1fef682695670163681a",
+    "portfolio": "4d31cdc4f8a36a02555588e3986ce7c6546d993eb0b88fdfe61b08a59f234a5f"
+  }
+}

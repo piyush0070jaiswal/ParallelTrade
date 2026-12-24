@@ -1,8 +1,12 @@
 export type Row = Record<string, string>
 type Files = Record<string, string>
-declare const DATA: { examples: Record<string, Files>; summary: string; samples: Record<string, string> }
+import { gunzipSync, strFromU8 } from 'fflate'
+declare const PACKED: string
+// The offline viewer carries the same samples as the server, compressed once at build time.
+const DATA: { examples: Record<string, Files>; summary: string; breakout: string; scaling: string; samples: Record<string, string> } =
+  JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(PACKED), c => c.charCodeAt(0)))))
 const business = ['decisions', 'ledger', 'trades', 'portfolio']
-const modes = ['serial', 'pool', 'partition', 'dag', 'adaptive']
+const modes = ['serial', 'pool', 'partition', 'dag', 'adaptive', 'precompute']
 export const label = (s: string) =>
   s === 'dag' ? 'DAG' : s[0]?.toUpperCase() + s.slice(1).replaceAll('_', ' ')
 export const num = (value: string | number) => Number(value).toLocaleString('en-IN')
@@ -35,6 +39,8 @@ export function csv(s: string): Row[] {
 }
 export const templates = DATA.samples
 export const summary = csv(DATA.summary)
+export const breakout = csv(DATA.breakout)
+export const scaling = csv(DATA.scaling)
 export type Run = {
   name: string
   source: string
