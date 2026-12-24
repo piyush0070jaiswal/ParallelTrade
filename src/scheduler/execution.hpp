@@ -6,13 +6,14 @@
 #include <string_view>
 
 namespace paralleltrade {
-enum class Mode { serial, pool, partition, dag, adaptive };
+enum class Mode { serial, pool, partition, dag, adaptive, precompute };
 
 inline std::string_view mode_name(Mode mode) {
     switch (mode) {
         case Mode::pool: return "pool";
         case Mode::partition: return "partition";
         case Mode::dag: return "dag";
+        case Mode::precompute: return "precompute";
         case Mode::adaptive: return "adaptive";
         default: return "serial";
     }
@@ -30,6 +31,7 @@ inline void cpu_load(std::uint32_t x, int rounds) {
 }
 
 struct Execution {
+    bool robust = false;
     int pace_us = 0, stress_rounds = 0;
     Mode mode = Mode::serial;
     std::size_t workers = 1;
@@ -63,6 +65,7 @@ struct Task {
     bool local = false, stolen = false;
     std::size_t owner = 0;
     std::int64_t stolen_ns = 0;
+    std::size_t span = 0; // explicit width for contiguous batches
 };
 
 struct Policy {
@@ -72,6 +75,7 @@ struct Policy {
 };
 
 struct Measurements {
+    bool robust = false;
     int pace_us = 0, stress_rounds = 0;
     std::vector<Policy> policy;
     std::int64_t dispatch_ns = 0;

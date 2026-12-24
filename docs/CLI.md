@@ -39,6 +39,21 @@ The default mode is `serial`. Optionally supply `--mode serial`. The starting ca
 3. At the next open, settle exits first. Release each entry reservation once and check the actual cost against both the cap and cash available after protecting other reservations. Fill in full or reject. Fees and slippage are zero.
 4. At the close of the holding bar, issue SELL for the following open. Reconcile portfolio value at every close. A successful run finishes with no positions, pending orders or reserved cash.
 
+Use `--strategy breakout` (default) or `--strategy robust31` with any replay mode. Robust 31 additionally requires the current close to exceed the median of the prior 31 closes plus twice their median absolute deviation. The first 31 bars cannot trigger an entry. The optional `robust_ok` column records the filter, and the extra strategy setting in config.csv prevents cross-strategy speed comparisons.
+
+### Offline signals and independent portfolios
+
+```sh
+./build/paralleltrade simulate --input viewer/samples/day.csv --strategy robust31 --mode serial --output runs/robust-base
+./build/paralleltrade simulate --input viewer/samples/day.csv --strategy robust31 --mode precompute --workers 4 --output runs/robust-four
+./build/paralleltrade compare --reference runs/robust-base --candidate runs/robust-four
+./build/paralleltrade batch --input fixtures/burst500.csv --balances-paise 1000000,2000000,3000000,4000000 --workers 4 > portfolios.csv
+```
+
+Batch emits one CSV row per balance in input order. Every account uses the same selected strategy and a serial inner simulation. Duplicate balances are allowed. Workers are capped at the number of accounts. The shared batch_ns is elapsed wall time for the entire batch. Count it once. Use one worker for the sequential baseline. The CLI supports 1–256 workers, with two by default. Batch summaries omit task traces. To export an individual account's complete history use simulate with its cash amount and the same strategy.
+
+Precompute records one trace range per minute. Its latency measures time from the start of the offline run until each decision is final. Independent holds can finish out of order. Other modes measure from admission of the current minute. Compare total time across these modes. The optional --budget-mib limit applies separately to the offline signal allowance (one Checks size per bar), trace buffer and batch decision storage. It is not a total process memory limit. The batch API retains full result histories until it returns. Split very large account lists into smaller batches.
+
 ### Inspect the results
 
 | File | What to look for |
@@ -51,12 +66,14 @@ The default mode is `serial`. Optionally supply `--mode serial`. The starting ca
 
 The simulator writes to a sibling directory ending in `.partial` before publishing the finished directory. Existing run folders are preserved. If a write fails, use a new output name and treat any partial directory as incomplete.
 
+See [the single-portfolio breakout benchmark](BREAKOUT.md) for the 500-symbol full-day example and measured results.
+
 ## Compare parallel runs with serial
 
 Choose a fresh output directory for each command. In the following example both stocks qualify for a purchase and only one can be funded. Every mode should fill ALPHA, reject BETA and end at ₹1,592.50.
 
 ```sh
-for mode in serial pool partition dag adaptive; do
+for mode in serial pool partition dag adaptive precompute; do
   ./build/paralleltrade simulate --mode "$mode" --input fixtures/competing_cash.csv \
     --cash-paise 160000 --output "runs/$mode"
 done
@@ -64,17 +81,19 @@ done
 ./build/paralleltrade compare --reference runs/serial --candidate runs/partition
 ./build/paralleltrade compare --reference runs/serial --candidate runs/dag --output runs/dag/comparison.txt
 ./build/paralleltrade compare --reference runs/serial --candidate runs/adaptive
+./build/paralleltrade compare --reference runs/serial --candidate runs/precompute
 ```
 
 | Mode | How jobs are assigned |
 |---|---|
 | `serial` | The coordinator evaluates every stock in order. |
 | `pool` | Workers share a bounded FIFO queue with one job per stock per minute. |
-| `partition` | Sorted symbol index modulo worker count determines ownership. Each active worker receives one job covering its stocks per minute. |
+| `partition` | Each worker owns a fixed contiguous interval of sorted symbols. Each active worker receives one job covering its stocks per minute. |
 | `dag` | Each stock has five dependent tasks. Workers run ready price and volume checks and join their results before account updates. |
+| `precompute` | Assigns contiguous time blocks once. Requires unpaced data. Workers finalize independent holds while the coordinator commits completed blocks in time order. |
 | `adaptive` | Estimates work per symbol and chooses local evaluation, batches or the dependency graph. Idle workers may steal queued tasks. |
 
-Parallel modes default to two workers. Set `--workers N` from 1 to 256. The default `--queue-capacity 4096` limits the total number of queued jobs across all queues. The producer waits for space when the queue is full. Running jobs are tracked separately. Workers read the current bar and history and write to distinct slots. The coordinator waits for every result before applying orders or advancing history.
+Parallel modes default to two workers. Set `--workers N` from 1 to 256. Precompute caps active workers at the number of minutes and bypasses the queues. For queued modes the default `--queue-capacity 4096` limits the total number of queued jobs across all queues. The producer waits for space when the queue is full. Running jobs are tracked separately. Workers read the current bar and history and write to distinct slots. The coordinator waits for every result before applying orders or advancing history.
 
 The comparison command checks the simulation settings and a fingerprint of validated input, then compares decisions, ledger, trades and portfolio in that order. A mismatch reports the file, one-based data row, field, expected value and actual value. The fingerprint detects accidental input changes. It is not a security checksum. Use two runs produced by the current build. The earlier Phase 2 fixtures contain only the five reference CSVs.
 

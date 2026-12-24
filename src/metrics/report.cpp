@@ -175,7 +175,7 @@ void write_trace(std::ostream& out, const Session& session, const Measurements& 
     for (std::size_t i = 0; i < m.tasks.size(); ++i) {
         const auto& t = m.tasks[i];
         const auto width = session.symbols.size();
-        const auto count = 1 + (width - 1 - t.first) / t.stride;
+        const auto count = t.span ? t.span : 1 + (width - 1 - t.first) / t.stride;
         const auto decision = t.group * width + t.first;
         const bool queued = m.mode != Mode::serial && !t.local;
         if (t.worker >= m.workers + (adaptive && t.local) || t.group >= session.groups.size() || t.depth > m.capacity ||

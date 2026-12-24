@@ -1,0 +1,16 @@
+strategy,mode,portfolios,workers,repeats,median_ms,q1_ms,q3_ms,speedup,faster_trials
+breakout,precompute,1,1,9,41.348,38.337,57.817,1.106,6
+breakout,precompute,1,2,9,46.527,38.009,52.331,0.983,4
+breakout,precompute,1,4,9,47.528,39.053,59.314,0.962,3
+breakout,adaptive,1,4,9,49.28,46.514,64.542,0.928,2
+breakout,partition,1,4,9,199.639,188.923,370.169,0.229,0
+breakout,serial,1,1,9,45.735,40.749,48.973,1.0,0
+robust31,precompute,1,1,9,197.835,177.505,271.573,0.989,5
+robust31,precompute,1,2,9,92.229,90.428,98.931,2.122,9
+robust31,precompute,1,4,9,71.468,61.546,90.505,2.739,8
+robust31,adaptive,1,4,9,235.365,230.494,304.44,0.832,2
+robust31,partition,1,4,9,191.212,178.477,216.439,1.024,4
+robust31,serial,1,1,9,195.715,175.549,217.957,1.0,0
+breakout,batch,8,2,9,137.001,135.207,152.532,1.907,8
+breakout,batch,8,4,9,101.132,87.858,112.747,2.584,8
+breakout,batch,8,1,9,261.287,237.014,267.95,1.0,0

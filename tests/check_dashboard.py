@@ -34,7 +34,7 @@ def run(url, capture=False):
         page.get_by_label("Starting cash").fill("1600.00")
         page.get_by_label("Execution mode").select_option("dag")
         button('Start simulation')
-        check('.resultLine','5 modes verified')
+        check('.resultLine','6 modes verified')
         check('.stats','₹1,592.50')
         check('.stats','1 rejected')
         if capture:
@@ -50,7 +50,7 @@ def run(url, capture=False):
             assert len(z.read('dag-trace/trace.csv').splitlines())==61
             assert b'REJECT' in z.read('dag/ledger.csv')
         button("Performance")
-        expect(page.locator('.bar')).to_have_count(5)
+        expect(page.locator('.bar')).to_have_count(6)
         button("Task execution")
         expect(page.locator('table').first.locator('tbody tr')).to_have_count(5)
         if capture:
@@ -89,6 +89,42 @@ def run(url, capture=False):
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),view
         assert not errors,errors
         print("Mobile 500-symbol replay passed with no page errors.")
+        button("Run simulation")
+        page.get_by_label("Use a sample").select_option("day.csv")
+        page.get_by_label("Execution mode").select_option("precompute")
+        page.get_by_label("Strategy",exact=True).select_option("robust31")
+        button("Start simulation")
+        check(".resultLine","Robust 31")
+        button("Task execution")
+        check("main","Worker")
+        button("Run simulation")
+        page.get_by_label("Use a sample").select_option("burst500.csv")
+        page.get_by_label("Execution mode").select_option("batch")
+        button("Start simulation")
+        check(".batchReport","8 portfolio summaries matched")
+        expect(page.locator(".batchReport tbody tr")).to_have_count(8)
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if capture:
+            page.screenshot(path="work/batch.png")
+        assert not errors,errors
+        page.get_by_label("Use a sample").select_option("breakout-day.csv")
+        expect(page.get_by_label("Execution mode")).to_have_value("precompute")
+        expect(page.get_by_label("Strategy",exact=True)).to_have_value("breakout")
+        expect(page.get_by_label("Workers",exact=True)).to_have_value("2")
+        expect(page.get_by_label("Compare all")).not_to_be_checked()
+        expect(page.get_by_label("Capture task")).not_to_be_checked()
+        if "--full" in sys.argv:
+            page.set_viewport_size({"width":1360,"height":900})
+            button("Start simulation")
+            expect(page.locator(".resultLine")).to_contain_text("187,500 bars",timeout=120000)
+            check(".resultLine","2 modes verified")
+            button("Performance")
+            expect(page.locator(".bar")).to_have_count(2)
+            if capture:
+                page.screenshot(path="work/full-day.png")
+            print("Checked full-day results and performance comparison.")
+        assert not errors, errors
+        print("Precompute, robust31, batch and the full-day preset passed.")
         browser.close()
 
 

@@ -1,12 +1,14 @@
 import { useRef, useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Activity,
   CalendarDays,
   ChartNoAxesColumn,
   CheckCircle2,
   Clock3,
   FolderOpen,
+  ChevronDown,
+  ChartCandlestick,
+  LayoutDashboard,
   Layers,
   Play,
   Download,
@@ -19,7 +21,7 @@ import { Trading } from './trading'
 import { Performance, Tasks } from './analysis'
 import { Simulation, engine, type Batch } from './simulation'
 const pages = ['Trading results', 'Performance', 'Task execution']
-const icons = [<Activity />, <ChartNoAxesColumn />, <Layers />]
+const icons = [<LayoutDashboard />, <ChartNoAxesColumn />, <Layers />]
 function first(r: Run) {
   return Math.max(
     0,
@@ -95,13 +97,14 @@ function App() {
         <div className="shell top">
           <div className="brand">
             <svg width="32" height="32" viewBox="0 0 32 32">
-              <rect width="32" height="32" fill="#0b2d35" rx="9" />
-              <path d="M6 24l4-12h4l-4 12zM13 24l6-17h4l-6 17z" fill="#4bdfac" />
-              <path d="M20 24l3.5-10H27l-3.5 10z" fill="white" />
+              <rect width="32" height="32" fill="#355af2" rx="10" />
+              <path d="M6 23L11 10H15.5L10.5 23Z" fill="#bed9ff"/>
+              <path d="M12.5 23L19 6.5H23.5L17 23Z" fill="white"/>
+              <path d="M19 23L22.5 14H27L23.5 23Z" fill="#89f3e4"/>
             </svg>
-            ParallelTrade
+            <span>Parallel<em>Trade</em></span>
           </div>
-          <nav>
+          <nav aria-label="Dashboard">
             {pages.map((s, i) => (
               <button key={s} aria-current={i === view ? 'page' : undefined} onClick={() => go(i)}>
                 {icons[i]}
@@ -150,12 +153,10 @@ function App() {
                 <Clock3 />
                 {hm(c.start_ist)}–{hm(r.portfolio.at(-1)!.close_ist)} IST
                 <i />
+                <ChartCandlestick />
                 {c.symbols} {c.symbols === '1' ? 'symbol' : 'symbols'}
                 {r.source === 'Demo' && (
-                  <>
-                    <i />
-                    Demo
-                  </>
+                  <span className="demoTag">Demo</span>
                 )}
               </div>
             )}
@@ -196,6 +197,7 @@ function App() {
                     ),
                 )}
               </select>
+              <ChevronDown className="chevron" size={15}/>
             </label>
           </div>
         </div>
@@ -205,7 +207,7 @@ function App() {
               <CheckCircle2 size={17} />
               <span>
                 <b>{batch.file}</b> · {batch.count} {batch.count === 1 ? 'mode' : 'modes'} verified ·{' '}
-                {Number(m.samples).toLocaleString()} bars{m.trace === '1' ? ' · Trace' : ''}
+                {Number(m.samples).toLocaleString()} bars{r.c.strategy === 'robust31' ? ' · Robust 31' : ''}{m.trace === '1' ? ' · Trace' : ''}
               </span>
             </span>
             <a href={batch.url} download="paralleltrade-results.zip">

@@ -29,12 +29,14 @@ struct History {
 struct Checks {
     History history;
     bool breakout, bullish, liquid;
+    bool confirmed = true;
 
     std::string_view hold_reason() const {
         if (history.count < history.prices.size()) return "warmup";
         if (!breakout) return "no_breakout";
         if (!bullish) return "not_bullish";
         if (!liquid) return "low_volume";
+        if (!confirmed) return "robust_filter";
         return {};
     }
     bool operator==(const Checks&) const = default;

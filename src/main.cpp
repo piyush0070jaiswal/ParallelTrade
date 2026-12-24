@@ -2,6 +2,7 @@
 #include "simulation/serial.hpp"
 
 #include "simulation/compare.hpp"
+#include "simulation/batch.hpp"
 
 #include <atomic>
 #include <charconv>
@@ -18,8 +19,10 @@ void interrupt(int) { interrupted.test_and_set(); }
 constexpr auto usage =
     "Usage: paralleltrade validate|replay|simulate --input FILE [--symbols ALPHA,BETA]\n"
     "       [--start YYYY-MM-DDTHH:MM:00+05:30 --minutes N] [--budget-mib N]\n"
-    "       simulate requires --output NEW_DIR [--mode serial|pool|partition|dag|adaptive] [--cash-paise N]\n"
+    "       simulate requires --output NEW_DIR [--mode serial|pool|partition|dag|adaptive|precompute] [--cash-paise N]\n"
     "                [--workers N] [--queue-capacity N] [--trace]\n"
+    "       paralleltrade batch --input FILE --balances-paise N,N,... [--workers N]\n"
+    "       simulate and batch: [--strategy breakout|robust31]\n"
     "       experiments [--pace-us N | --stress-rounds N]\n"
     "       adaptive options [--stealing on|off] [--estimate-ns N] [--dispatch-ns N]\n"
     "       paralleltrade compare --reference SERIAL_DIR --candidate RUN_DIR [--output NEW_FILE]\n";
@@ -40,13 +43,14 @@ struct Command {
     Paise cash = default_cash;
     std::string output, reference, candidate;
     Execution execution;
+    std::vector<Paise> balances;
 };
 
 Command arguments(int argc, char** argv) {
     if (argc < 2) throw std::invalid_argument("missing command");
     Command cmd{};
     cmd.action = argv[1];
-    if (cmd.action != "validate" && cmd.action != "replay" && cmd.action != "simulate" && cmd.action != "compare")
+    if (cmd.action != "validate" && cmd.action != "replay" && cmd.action != "simulate" && cmd.action != "compare" && cmd.action != "batch")
         throw std::invalid_argument("unknown command");
     std::set<std::string_view> seen;
     for (int i = 2; i < argc; ++i) {
@@ -66,12 +70,30 @@ Command arguments(int argc, char** argv) {
             else throw std::invalid_argument("unknown compare option " + std::string(flag));
             continue;
         }
-        if (flag == "--input") {
+        if ((cmd.action == "simulate" || cmd.action == "batch") && flag == "--strategy") {
+            if (value != "breakout" && value != "robust31")
+                throw std::invalid_argument("use breakout or robust31");
+            cmd.execution.robust = value == "robust31";
+        } else if (cmd.action == "batch" && flag == "--balances-paise") {
+            for (;;) {
+                const auto comma = value.find(',');
+                const auto field = value.substr(0, comma);
+                const auto end = field.data() + field.size();
+                Paise cash{};
+                const auto parsed = std::from_chars(field.data(), end, cash);
+                if (parsed.ec != std::errc{} || parsed.ptr != end || field.starts_with('-'))
+                    throw std::invalid_argument("use comma-separated nonnegative paise");
+                cmd.balances.push_back(cash);
+                if (comma == value.npos) break;
+                value.remove_prefix(comma+1);
+            }
+        } else if (flag == "--input") {
             cmd.path = value;
         } else if (cmd.action == "simulate" && flag == "--output") {
             cmd.output = value;
         } else if (cmd.action == "simulate" && flag == "--mode") {
-            if (value == "pool") cmd.execution.mode = Mode::pool;
+            if (value == "precompute") cmd.execution.mode = Mode::precompute;
+            else if (value == "pool") cmd.execution.mode = Mode::pool;
             else if (value == "partition") cmd.execution.mode = Mode::partition;
             else if (value == "dag") cmd.execution.mode = Mode::dag;
             else if (value == "adaptive") cmd.execution.mode = Mode::adaptive;
@@ -87,7 +109,7 @@ Command arguments(int argc, char** argv) {
             cmd.execution.estimate_ns = positive_int(flag, value);
         } else if (cmd.action == "simulate" && flag == "--dispatch-ns") {
             cmd.execution.dispatch_ns = positive_int(flag, value);
-        } else if (cmd.action == "simulate" && flag == "--workers") {
+        } else if ((cmd.action == "simulate" || cmd.action == "batch") && flag == "--workers") {
             cmd.execution.workers = positive_int(flag, value);
         } else if (cmd.action == "simulate" && flag == "--queue-capacity") {
             cmd.execution.capacity = positive_int(flag, value);
@@ -128,9 +150,11 @@ Command arguments(int argc, char** argv) {
     if (cmd.execution.pace_us && cmd.execution.stress_rounds)
         throw std::invalid_argument("choose either pacing or stress");
     cmd.execution.trace_budget = cmd.options.buffer_budget;
-    if (cmd.execution.mode != Mode::serial && !seen.contains("--workers"))
+    if (cmd.action == "batch" && cmd.balances.empty())
+        throw std::invalid_argument("batch requires --balances-paise");
+    if ((cmd.execution.mode != Mode::serial || cmd.action == "batch") && !seen.contains("--workers"))
         cmd.execution.workers = 2;
-    if (cmd.execution.workers > 256 || (cmd.execution.mode == Mode::serial &&
+    if (cmd.execution.workers > 256 || (cmd.action != "batch" && cmd.execution.mode == Mode::serial &&
         (cmd.execution.workers != 1 || seen.contains("--queue-capacity"))))
         throw std::invalid_argument("use 1-256 workers for parallel modes, serial takes no queue");
     if (cmd.action == "simulate" && cmd.output.empty())
@@ -161,14 +185,29 @@ int main(int argc, char** argv) {
             std::cout << comparison.report << '\n';
             return comparison.matched ? 0 : 3;
         }
-        if (cmd.action == "simulate") {
+        if (cmd.action == "simulate" || cmd.action == "batch") {
             std::signal(SIGINT, interrupt);
             cmd.execution.interrupted = [] { return interrupted.test(); };
         }
         std::ifstream input(cmd.path, std::ios::binary);
         if (!input) throw InputError("cannot open " + cmd.path);
         const auto session = load_session(input, cmd.options);
-        if (cmd.action == "validate") {
+        if (cmd.action == "batch") {
+            const auto workers = std::min(cmd.balances.size(), cmd.execution.workers);
+            cmd.execution.workers = 1;
+            const auto start = Clock::now();
+            const auto batch = simulate_batch(session, cmd.balances, workers, cmd.execution);
+            const auto elapsed = ns_since(start);
+            std::cout << "index,strategy,initial_p,final_p,pnl_p,trades,workers,batch_ns\n";
+            for (std::size_t i = 0; i < batch.size(); ++i) {
+                const auto& r = batch[i];
+                const auto& end = r.portfolio.back();
+                std::cout << i << ',' << (cmd.execution.robust ? "robust31" : "breakout")
+                          << ',' << r.initial_cash << ',' << end.cash << ',' << end.realized
+                          << ',' << std::ranges::count(r.ledger, "SELL_FILL", &LedgerEvent::event)
+                          << ',' << workers << ',' << elapsed << '\n';
+            }
+        } else if (cmd.action == "validate") {
             std::cout << "Valid: " << session.groups.size() * session.symbols.size() << " rows, "
                       << session.groups.size() << " groups, " << session.symbols.size() << " symbols\n";
         } else if (cmd.action == "simulate") {

@@ -14,6 +14,10 @@ import {
   X,
   ArrowRight,
   ScanSearch,
+  Maximize2,
+  Minimize2,
+  ChartNoAxesCombined,
+  ChartPie,
 } from 'lucide-react'
 import { hm, label, money, num, type Row, type Run } from './data'
 
@@ -49,6 +53,7 @@ export function Stat({
   detail,
   tone = '',
   color = '',
+  spark,
 }: {
   title: string
   icon: React.ReactNode
@@ -56,6 +61,7 @@ export function Stat({
   detail: React.ReactNode
   tone?: string
   color?: string
+  spark?: number[]
 }) {
   return (
     <div className={'box stat ' + tone}>
@@ -63,15 +69,62 @@ export function Stat({
         <span className="square">{icon}</span>
         {title}
       </div>
-      <strong className={color}>{value}</strong>
+      <div className="statReading">
+        <strong className={color}>{value}</strong>
+        {spark && spark.length > 1 && <Spark data={spark} bars={tone === 'purple'} />}
+      </div>
       <small>{detail}</small>
     </div>
   )
 }
+function Spark({ data, bars }: { data: number[]; bars: boolean }) {
+  const low = bars ? 0 : Math.min(...data)
+  const scale = 29 / (Math.max(...data) - low || 1)
+  const points = data.map((v, i) => [i * 96 / (data.length - 1), 33 - (v - low) * scale])
+  const line = points.map(([x,y],i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join('')
+  return <svg className="spark" viewBox="0 0 100 38" aria-hidden="true">
+    {bars ? points.map(([x,y],i) => <rect key={i} x={x} y={y} width="3.6" height={33-y}
+      rx="1.7" fill="currentColor" opacity=".74" />) : <>
+      <path d={line + 'V37H0Z'} fill="currentColor" opacity=".075" />
+      <path d={line} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" fill="none" />
+    </>}
+  </svg>
+}
+
+// Bin closed trades by minute, and sample the cumulative win rate at each bin end.
+function trends(run: Run) {
+  const p = run.portfolio
+  const count = Math.min(p.length, 17)
+  const activity = Array<number>(count).fill(0)
+  const wins = Array<number>(count).fill(0)
+  const bins = new Map(p.map((v, i) => [v.close_ist, Math.floor(i * count / p.length)]))
+  for (const t of run.trades) {
+    const bin = bins.get(t.exit_ist)
+    if (bin === undefined) continue
+    activity[bin]++
+    if (+t.pnl_p > 0) wins[bin]++
+  }
+  const rates: number[] = []
+  let closed = 0, won = 0
+  for (let i = 0; i < count; i++) {
+    closed += activity[i]
+    won += wins[i]
+    if (closed) rates.push(won / closed)
+  }
+  const sample = p.length <= 42 ? p :
+    Array.from({length: 42}, (_, i) => p[Math.round((p.length - 1) * i / 41)])
+  const base = BigInt(run.c.initial_cash_p)
+  const equity = sample.map(d => Number(BigInt(d.value_p) - base))
+  // Net P&L and value differ by a constant, so their normalized curves coincide.
+  return { equity, activity, rates }
+}
+
 function Equity({ run }: { run: Run }) {
   const [choice, set] = useState('Value'),
     [at, hover] = useState<number | null>(null)
-  const data = run.portfolio,
+  const [range, setRange] = useState('Day')
+  const [expanded, expand] = useState(false)
+  const data = range === 'Day' ? run.portfolio : run.portfolio.slice(-parseInt(range)),
     base = BigInt(run.c.initial_cash_p)
   const values = data.map((d) => Number(BigInt(d.value_p) - base) / 100)
   const top = Math.max(...values),
@@ -94,10 +147,16 @@ function Equity({ run }: { run: Run }) {
     Math.round((end * i) / Math.min(5, end || 1)),
   )
   return (
-    <section className="box equity">
-      <div className="between">
-        <h2>{choice === 'Value' ? 'Portfolio value' : 'Portfolio P&L'}</h2>
-        <Switch items={['Value', 'P&L']} value={choice} set={set} />
+    <section className={'box equity' + (expanded ? ' expanded' : '')}>
+      <div className="between chartTitle">
+        <h2><ChartNoAxesCombined size={18}/>{choice === 'Value' ? 'Portfolio value' : 'Portfolio P&L'}</h2>
+        <div className="flex chartTools">
+          <Switch items={['Value', 'P&L']} value={choice} set={set} />
+          <button className="expandChart" aria-label={expanded ? 'Restore chart' : 'Expand chart'}
+            aria-pressed={expanded} onClick={() => expand(!expanded)}>
+            {expanded ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
+          </button>
+        </div>
       </div>
       <div
         className="graph"
@@ -109,7 +168,11 @@ function Equity({ run }: { run: Run }) {
         aria-valuetext={hm(data[at ?? end].close_ist) + ' ' + money(amount(at ?? end))}
         tabIndex={0}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') hover(null)
+          if (e.key === 'Escape') { hover(null); expand(false) }
+          if (e.key === 'Home' || e.key === 'End') {
+            e.preventDefault()
+            hover(e.key === 'Home' ? 0 : end)
+          }
           if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
             e.preventDefault()
             hover(Math.max(0, Math.min(end, (at ?? end) + (e.key === 'ArrowLeft' ? -1 : 1))))
@@ -135,15 +198,15 @@ function Equity({ run }: { run: Run }) {
         <svg viewBox="0 0 900 200" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor="#0ab685" stopOpacity=".26" />
-              <stop offset="1" stopColor="#0ab685" stopOpacity=".015" />
+              <stop stopColor="#4c78ff" stopOpacity=".24" />
+              <stop offset="1" stopColor="#789cff" stopOpacity=".012" />
             </linearGradient>
           </defs>
           <path d={line + ' L900 200 L0 200Z'} fill="url(#shade)" />
           <path
             d={line}
             fill="none"
-            stroke="#009970"
+            stroke="#3866f5"
             strokeWidth="2.15"
             strokeLinejoin="round"
             vectorEffect="non-scaling-stroke"
@@ -168,16 +231,29 @@ function Equity({ run }: { run: Run }) {
           </div>
         )}
       </div>
+      <div className="between graphFoot">
+        <span className="rangeExtremes">
+          <span>Low <b>{money(amount(values.indexOf(low)))}</b></span>
+          <span>High <b>{money(amount(values.indexOf(top)))}</b></span>
+        </span>
+        {run.portfolio.length > 60 && <div className="rangeToggle" aria-label="Show latest minutes">
+          <Switch items={['30m','60m','Day']} value={range} set={s => {hover(null); setRange(s)}}/>
+        </div>}
+      </div>
     </section>
   )
 }
 function Breakdown({ run, filter, choose }: { run: Run; filter: string; choose: (s: string) => void }) {
-  const total = run.decisions.length,
-    counts = actions.map((a) => run.decisions.filter((d) => d.signal === a).length)
+  const total = run.decisions.length
+  const counts = useMemo(() => {
+    const totals = [0,0,0]
+    for (const d of run.decisions) totals[actions.indexOf(d.signal)]++
+    return totals
+  }, [run])
   let offset = 0
   return (
     <section className="box breakdown">
-      <h2>Signal breakdown</h2>
+      <h2><ChartPie size={18}/>Signal breakdown</h2>
       <div className="donut">
         <svg viewBox="0 0 130 130">
           {counts.map((n, i) => {
@@ -193,7 +269,7 @@ function Breakdown({ run, filter, choose }: { run: Run; filter: string; choose: 
                   r="54"
                   pathLength="100"
                   fill="none"
-                  strokeWidth="18"
+                  strokeWidth="14"
                   className={actions[i]}
                   strokeDasharray={Math.max(pct * 0.6, pct - (pct === 100 ? 0 : 0.52)) + ' 100'}
                   strokeDashoffset={-start}
@@ -274,6 +350,7 @@ export function Inspector({ run, d, tasks }: { run: Run; d: Row; tasks: () => vo
         d.volume_ok,
         'Volume ' + num(d.volume) + (d.volume_ok === '1' ? ' ≥ ' : ' < ') + run.c.min_volume,
       )}
+      {run.c.strategy === 'robust31' && check(d.robust_ok, 'Above 31 prior closes’ median + 2 × MAD')}
       {d.signal === 'SELL' && <p>The holding period ended. The next open settles the exit.</p>}
       <h3>{events.length ? 'Order #' + d.trade_id : 'Order history'}</h3>
       {!events.length && <small>No order was submitted.</small>}
@@ -318,28 +395,35 @@ export function Trading({
     change = final - base
   const wins = run.trades.filter((t) => +t.pnl_p > 0).length,
     trades = run.trades.length
-  const orders = useMemo(
-    () => new Map(run.decisions.map((d, i) => [d.signal === 'BUY' ? d.trade_id : '', i])),
-    [run],
-  )
+  const sparks = useMemo(() => trends(run), [run])
+  const orders = useMemo(() => {
+    const map = new Map<string,number>()
+    run.decisions.forEach((d,i) => { if (d.signal === 'BUY') map.set(d.trade_id,i) })
+    return map
+  }, [run])
   const rejects = useMemo(() => run.ledger.filter((e) => e.event === 'REJECT'), [run])
-  const rows = useMemo(
-    () =>
-      (tab === tabs[0] ? run.decisions : tab === tabs[1] ? run.trades : rejects)
-        .map((r, i) => ({ r, index: tab === tabs[0] ? i : (orders.get(r.trade_id) ?? 0) }))
-        .filter(
-          ({ r }) =>
-            r.symbol.toUpperCase().includes(query.toUpperCase().trim()) &&
-            (tab !== 'Decisions' || filter === 'All signals' || filter === r.signal),
-        ),
-    [run, tab, query, filter],
-  )
+  const rows = useMemo(() => {
+    const source = tab === 'Decisions' ? run.decisions : tab === 'Trades' ? run.trades : rejects
+    const symbol = query.toUpperCase().trim()
+    const signal = tab === 'Decisions' && filter !== 'All signals' ? filter : ''
+    // Keep indexes only. The table displays 12 of up to 187,500 decisions at a time.
+    const indexes: number[] = []
+    source.forEach((r, i) => {
+      if (signal && signal !== r.signal) return
+      if (symbol && !r.symbol.toUpperCase().includes(symbol)) return
+      indexes.push(i)
+    })
+    return { source, indexes, length: indexes.length }
+  }, [run, tab, query, filter, rejects])
   const changeFilter = (s: string) => {
     setTab('Decisions')
     setFilter(s)
     setPage(0)
   }
-  const shown = rows.slice(page * 12, page * 12 + 12)
+  const shown = rows.indexes.slice(page * 12, page * 12 + 12).map((i) => {
+    const r = rows.source[i]
+    return { r, index: tab === 'Decisions' ? i : (orders.get(r.trade_id) ?? 0) }
+  })
   useEffect(() => {
     if (shown.length && !shown.some((row) => row.index === selected)) pick(shown[0].index)
   }, [rows, page, selected])
@@ -359,13 +443,13 @@ export function Trading({
     <>
       <div className="stats">
         <Stat
-          title="Final portfolio"
+          title="Final portfolio" spark={sparks.equity}
           icon={<Wallet />}
           value={money(final)}
           detail={'Started at ' + money(base)}
         />
         <Stat
-          title="Net P&L"
+          title="Net P&L" spark={sparks.equity}
           icon={<TrendingUp />}
           value={money(change, true)}
           tone="green"
@@ -381,14 +465,14 @@ export function Trading({
           }
         />
         <Stat
-          title="Closed trades"
+          title="Closed trades" spark={sparks.activity}
           icon={<ArrowLeftRight />}
           value={num(trades)}
           tone="purple"
-          detail={num(rejects.length) + ' rejected orders'}
+          detail={num(rejects.length) + (rejects.length === 1 ? ' rejected order' : ' rejected orders')}
         />
         <Stat
-          title="Win rate"
+          title="Win rate" spark={sparks.rates}
           icon={<Crosshair />}
           value={trades ? ((100 * wins) / trades).toFixed(1) + '%' : '—'}
           tone="amber"

@@ -1,3 +1,4 @@
+import { History, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { hm, label, money, num, type Row, type Run } from './data'
 
@@ -16,9 +17,9 @@ export function PortfolioHistory({
   return (
     <details className="history box">
       <summary>
-        Portfolio history{' '}
+        <History size={16} /> Portfolio history{' '}
         <span>
-          {hm(p.close_ist)} IST · {money(p.value_p)}
+          {hm(p.close_ist)} IST · {money(p.value_p)}<ChevronDown size={16} />
         </span>
       </summary>
       <div className="between wrap">

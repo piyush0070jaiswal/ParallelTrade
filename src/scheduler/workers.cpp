@@ -1,17 +1,18 @@
 #include "scheduler/workers.hpp"
 #include "scheduler/adaptive.hpp"
+#include "strategy/robust.hpp"
 
 #include <stdexcept>
 
 namespace paralleltrade {
-Workers::Workers(const Execution& options, const std::vector<History>& history,
+Workers::Workers(const Session& session, const Execution& options, const std::vector<History>& history,
                  std::vector<Checks>& slots, Measurements& metrics)
-    : options_(options), history_(history), slots_(slots), metrics_(metrics),
+    : session_(session), options_(options), history_(history), slots_(slots), metrics_(metrics),
       graph_((options.mode == Mode::dag || options.mode == Mode::adaptive) ? &breakout_graph() : nullptr),
       features_(graph_ ? slots.size() : 0),
       pending_(graph_ ? slots.size() * graph_->nodes.size() : 0),
       queues_((options.mode == Mode::partition || options.mode == Mode::adaptive) ? options.workers : 1) {
-    if (options.mode == Mode::serial) return;
+    if (options.mode == Mode::serial || options.mode == Mode::precompute) return;
     threads_.reserve(options.workers);
     try {
         for (std::size_t id = 0; id < options.workers; ++id)
@@ -61,7 +62,7 @@ Workers::Job Workers::node_job(const Group& input, std::size_t group, SymbolId i
         trace->node = node;
         trace->ready_ns = ready;
     }
-    return {&input, group, id, slots_.size(), trace, node};
+    return {&input, group, id, slots_.size(), trace, 0, node};
 }
 
 // The coordinator may wait. Workers only call enqueue when a slot is free.
@@ -102,20 +103,27 @@ void Workers::execute(const Job& job, std::size_t worker, SymbolId& symbol) {
         if (final && options_.hook) options_.hook(job.group, symbol, false);
         if (final && options_.stress_rounds)
             cpu_load(job.input->bars[symbol].close, options_.stress_rounds);
-        const auto value = node.compute(job.input->bars[symbol], history_[symbol],
+        auto value = node.compute(job.input->bars[symbol], history_[symbol],
                                         features_[symbol], slots_[symbol]);
+        if (final && options_.robust) {
+            slots_[symbol].confirmed = robust_breakout(session_, job.group, job.input->bars[symbol]);
+            value = slots_[symbol].hold_reason().empty();
+        }
         if (trace) {
             trace->value = value;
             trace->end_ns = ns_since(origin_);
         }
         if (final && options_.hook) options_.hook(job.group, symbol, true);
     } else {
-        for (; symbol < slots_.size(); symbol += job.stride) {
+        const auto end = job.last ? job.last : slots_.size();
+        for (; symbol < end; symbol += job.stride) {
             if (options_.stop.stop_requested()) return;
             if (options_.hook) options_.hook(job.group, symbol, false);
             if (options_.stress_rounds)
                 cpu_load(job.input->bars[symbol].close, options_.stress_rounds);
             slots_[symbol] = evaluate(job.input->bars[symbol], history_[symbol]);
+            if (options_.robust)
+                slots_[symbol].confirmed = robust_breakout(session_, job.group, job.input->bars[symbol]);
             if (trace) trace->end_ns = ns_since(origin_);
             if (options_.hook) options_.hook(job.group, symbol, true);
         }
@@ -288,10 +296,14 @@ void Workers::run(const Group& group, std::size_t index, Clock::time_point origi
         remaining_ = count;
         for (std::size_t i = 0; i < count; ++i) {
             wait_for_space(lock);
-            const auto stride = adaptive() ? count : partition ? options_.workers : symbols;
+            const auto first = symbols * i / count;
+            const auto last = symbols * (i+1) / count;
             Task* trace = options_.trace ? &metrics_.tasks[(adaptive() ? offset_ : index * count) + i] : nullptr;
-            if (trace) *trace = {index, i, stride, 0, 0, 0, 0, 0};
-            enqueue({&group, index, i, stride, trace}, queues_[adaptive() ? i % options_.workers : partition ? i : 0]);
+            if (trace) {
+                *trace = {index, first, 1, 0, 0, 0, 0, 0};
+                trace->span = last - first;
+            }
+            enqueue({&group, index, first, 1, trace, last}, queues_[adaptive() ? i % options_.workers : partition ? i : 0]);
         }
     }
     finished_.wait(lock, [&]{ return stopping_ || !remaining_; });

@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs'
 const read = (f) => readFileSync(f, 'utf8')
@@ -22,6 +23,8 @@ for (const [name, path] of Object.entries({
 }
 const data = JSON.stringify({
   examples,
+  breakout: read('../docs/evidence/phase8/summary.csv'),
+  scaling: read('../docs/evidence/phase7/summary.csv'),
   summary: read('../docs/evidence/phase6/summary.csv'),
   samples: {
     'two_symbols.csv': read('../fixtures/two_symbols.csv'),
@@ -51,8 +54,8 @@ writeFileSync(
     font +
     ') format("woff2");font-weight:100 900}' +
     read('style.css') +
-    '</style></head><body><div id="root"></div><script>const DATA=' +
-    data +
+    '</style></head><body><div id="root"></div><script>const PACKED=' +
+    JSON.stringify(gzipSync(data, {level: 9}).toString('base64')) +
     ';' +
     content +
     '</script></body></html>',

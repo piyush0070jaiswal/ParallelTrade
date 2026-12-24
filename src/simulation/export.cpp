@@ -2,6 +2,7 @@
 #include "replay/session.hpp"
 #include "metrics/report.hpp"
 #include "scheduler/graph.hpp"
+#include "scheduler/ranges.hpp"
 
 #include <fstream>
 #include <stdexcept>
@@ -21,7 +22,9 @@ void write_file(const fs::path& file, Write write) {
 
 void decisions(std::ostream& out, const Session& session, const Result& result) {
     out << "bar_start_ist,decision_ist,symbol,open_p,close_p,volume,prior_1_p,prior_2_p,"
-           "prior_3_p,breakout,bullish,volume_ok,signal,reason,trade_id\n";
+           "prior_3_p,breakout,bullish,volume_ok,signal,reason,trade_id";
+    if (result.metrics.robust) out << ",robust_ok";
+    out << '\n';
     std::size_t index = 0;
     for (const auto& group : session.groups) {
         const auto start = timestamp(group.start);
@@ -40,6 +43,7 @@ void decisions(std::ostream& out, const Session& session, const Result& result) 
             out << ',' << d.checks.bullish << ',' << d.checks.liquid << ','
                 << d.action << ',' << d.reason << ',';
             if (d.order) out << d.order;
+            if (result.metrics.robust) out << ',' << d.checks.confirmed;
             out << '\n';
         }
     }
@@ -84,17 +88,39 @@ void validate_csv(const fs::path& file, std::size_t rows) {
 
 void export_files(const Session& session, const Result& r, const fs::path& temp) {
     // A failed export remains visibly incomplete. Only publish closed files.
-    write_file(temp / "decisions.csv", [&](auto& out){ decisions(out, session, r); });
-    write_file(temp / "trades.csv", [&](auto& out){ trades(out, session, r); });
-    write_file(temp / "ledger.csv", [&](auto& out) {
-        out << "sequence,time_ist,symbol,trade_id,event,reason,quantity,price_p,cash_p,"
-               "reserved_p,available_p,realized_change_p\n";
-        std::size_t seq = 0;
-        for (const auto& e : r.ledger)
-            out << ++seq << ',' << timestamp(e.time) << ',' << session.symbols[e.symbol] << ','
-                << e.order << ',' << e.event << ',' << e.reason << ',' << quantity << ','
-                << e.price << ',' << e.cash << ',' << e.reserved << ',' << e.cash - e.reserved
-                << ',' << e.pnl << '\n';
+    const auto decisions_count = session.symbols.size() * session.groups.size();
+    const auto trade_count = std::ranges::count(r.ledger, "SELL_FILL", &LedgerEvent::event);
+    auto save_decisions = [&] {
+        write_file(temp / "decisions.csv", [&](auto& out){ decisions(out, session, r); });
+        validate_csv(temp / "decisions.csv", decisions_count);
+    };
+    auto save_ledger = [&] {
+        write_file(temp / "ledger.csv", [&](auto& out) {
+            out << "sequence,time_ist,symbol,trade_id,event,reason,quantity,price_p,cash_p,"
+                   "reserved_p,available_p,realized_change_p\n";
+            std::size_t seq = 0;
+            for (const auto& e : r.ledger)
+                out << ++seq << ',' << timestamp(e.time) << ',' << session.symbols[e.symbol] << ','
+                    << e.order << ',' << e.event << ',' << e.reason << ',' << quantity << ','
+                    << e.price << ',' << e.cash << ',' << e.reserved << ',' << e.cash - e.reserved
+                    << ',' << e.pnl << '\n';
+        });
+        validate_csv(temp / "ledger.csv", r.ledger.size());
+    };
+    auto save_trades = [&] {
+        write_file(temp / "trades.csv", [&](auto& out){ trades(out, session, r); });
+        validate_csv(temp / "trades.csv", trade_count);
+    };
+    // Independent writers read the same immutable records. No shared streams.
+    // Each closes and validates its own CSV before the directory is published.
+    const auto writers = r.metrics.mode == Mode::precompute && decisions_count >= 16384
+                       ? std::min<std::size_t>(r.metrics.workers, 3) : 1;
+    parallel_ranges(3, writers, [&](auto, auto first, auto end) {
+        for (auto job = first; job < end; ++job) {
+            if (job == 0) save_decisions();
+            if (job == 1) save_ledger();
+            if (job == 2) save_trades();
+        }
     });
     write_file(temp / "portfolio.csv", [&](auto& out) {
         out << "close_ist,cash_p,reserved_p,available_p,positions,pending,realized_p,"
@@ -108,12 +134,14 @@ void export_files(const Session& session, const Result& r, const fs::path& temp)
         out << "version,mode,start_ist,minutes,symbols,initial_cash_p,entry_cap_p,quantity,"
                "prior_closes,min_volume,holding_bars,fill,fees_p,slippage_p";
         const bool experiment = r.metrics.pace_us || r.metrics.stress_rounds;
+        if (r.metrics.robust) out << ",strategy";
         if (experiment) out << ",pace_us,stress_rounds";
         out << '\n'
             << "1," << mode_name(r.metrics.mode) << ',' << timestamp(session.groups.front().start) << ','
             << session.groups.size() << ',' << session.symbols.size() << ',' << r.initial_cash
             << ',' << entry_cap << ',' << quantity << ",3," << min_volume
             << ",1,next_open,0,0";
+        if (r.metrics.robust) out << ",robust31";
         if (experiment) out << ',' << r.metrics.pace_us << ',' << r.metrics.stress_rounds;
         out << '\n';
     });
@@ -134,8 +162,6 @@ void export_files(const Session& session, const Result& r, const fs::path& temp)
     }
     const bool split = std::ranges::any_of(m.policy, [](auto p){return p.choice == "split";});
     const auto nodes = (m.mode == Mode::dag || split) ? breakout_graph().nodes.size() : 0;
-    const auto decisions_count = session.symbols.size() * session.groups.size();
-    const auto trade_count = std::ranges::count(r.ledger, "SELL_FILL", &LedgerEvent::event);
     if (nodes) {
         write_file(temp / "graph.csv", write_graph);
         validate_csv(temp / "graph.csv", nodes);
@@ -157,9 +183,6 @@ void export_files(const Session& session, const Result& r, const fs::path& temp)
     validate_csv(temp / "config.csv", 1);
     validate_csv(temp / "metrics.csv", 1);
     validate_csv(temp / "manifest.csv", 1);
-    validate_csv(temp / "decisions.csv", decisions_count);
-    validate_csv(temp / "ledger.csv", r.ledger.size());
-    validate_csv(temp / "trades.csv", trade_count);
     validate_csv(temp / "portfolio.csv", session.groups.size());
 }
 } // namespace
