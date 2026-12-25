@@ -19,7 +19,7 @@ import {
 import { examples, hm, label, readFolder, verify, type Run } from './data'
 import { Trading } from './trading'
 import { Performance, Tasks } from './analysis'
-import { Simulation, engine, type Batch } from './simulation'
+import { Simulation, engine, replayMarket, type Batch } from './simulation'
 const pages = ['Trading results', 'Performance', 'Task execution']
 const icons = [<LayoutDashboard />, <ChartNoAxesColumn />, <Layers />]
 function first(r: Run) {
@@ -36,6 +36,9 @@ function App() {
     [notice, notify] = useState(''),
     [loading, busy] = useState(false)
   const [open, setOpen] = useState(false)
+  const [starting, setStarting] = useState(
+    !!document.querySelector('meta[name=real-session]') && !new URLSearchParams(location.search).has('demo')
+  )
   const [batch, setBatch] = useState<Batch | null>(null)
   useEffect(
     () => () => {
@@ -91,6 +94,12 @@ function App() {
     show(i)
     window.scrollTo(0, 0)
   }
+  useEffect(() => {
+    if (!starting) return
+    replayMarket().then(receive).catch(e => notify('Real replay unavailable. Showing synthetic examples. '+e.message))
+      .finally(()=>setStarting(false))
+  }, [])
+  if (starting) return <div className="shell box empty">Verifying the NSE session against serial execution…</div>
   return (
     <>
       <header>
@@ -102,7 +111,9 @@ function App() {
               <path d="M12.5 23L19 6.5H23.5L17 23Z" fill="white"/>
               <path d="M19 23L22.5 14H27L23.5 23Z" fill="#89f3e4"/>
             </svg>
-            <span>Parallel<em>Trade</em></span>
+            {document.querySelector('meta[name=real-session]') ?
+              <a href="/" style={{color:'inherit',fontWeight:730}}>Parallel<em>Trade</em></a> :
+              <span>Parallel<em>Trade</em></span>}
           </div>
           <nav aria-label="Dashboard">
             {pages.map((s, i) => (
@@ -142,6 +153,7 @@ function App() {
       </header>
       {open && <Simulation close={() => setOpen(false)} done={receive} />}
       <main className="shell">
+        {document.querySelector('meta[name=real-session]') && <p><a href="/">← Markets</a> · Execution lab · NSE minute replay from Upstox. Runs marked Demo use synthetic data.</p>}
         <div className="between heading">
           <div>
             <h1>{pages[view]}</h1>

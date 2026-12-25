@@ -21,7 +21,7 @@ def run(url, capture=False):
         page.set_default_timeout(12000)
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
-        page.goto(url)
+        page.goto(url+"/lab?demo=1")
         def button(t):
             page.get_by_role('button',name=t,exact=True).click()
         def check(css,text):
