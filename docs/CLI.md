@@ -90,7 +90,7 @@ done
 | `pool` | Workers share a bounded FIFO queue with one job per stock per minute. |
 | `partition` | Each worker owns a fixed contiguous interval of sorted symbols. Each active worker receives one job covering its stocks per minute. |
 | `dag` | Each stock has five dependent tasks. Workers run ready price and volume checks and join their results before account updates. |
-| `precompute` | Assigns contiguous time blocks once. Requires unpaced data. Workers finalize independent holds while the coordinator commits completed blocks in time order. |
+| `precompute` | Workers claim contiguous time blocks dynamically. Requires unpaced data. Workers finalize independent holds while the coordinator commits completed blocks in time order. |
 | `adaptive` | Estimates work per symbol and chooses local evaluation, batches or the dependency graph. Idle workers may steal queued tasks. |
 
 Parallel modes default to two workers. Set `--workers N` from 1 to 256. Precompute caps active workers at the number of minutes and bypasses the queues. For queued modes the default `--queue-capacity 4096` limits the total number of queued jobs across all queues. The producer waits for space when the queue is full. Running jobs are tracked separately. Workers read the current bar and history and write to distinct slots. The coordinator waits for every result before applying orders or advancing history.

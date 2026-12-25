@@ -75,7 +75,7 @@ def integer(p, key, low, high, default=None):
     return v
 
 
-def backtest(config):
+def backtest(config, *, build=ROOT / "build"):
     d = snapshot()
     h = d["lookup"]
     names = config.get("symbols", [])
@@ -123,9 +123,9 @@ def backtest(config):
                 raise ValueError(f"Missing {s} on {day}. Select a different period.")
             rows.append(f"{b[1]} {b[4]} {b[5]}" if b else "0 0 0")
     binary = "research.exe" if os.name == "nt" else "research"
-    exe = ROOT / "build" / binary
+    exe = build / binary
     if not exe.exists():
-        exe = ROOT / "build" / "Release" / binary
+        exe = build / "Release" / binary
     proc = subprocess.run([exe], input="\n".join(rows), capture_output=True, text=True, timeout=35)
     if proc.returncode:
         raise ValueError(

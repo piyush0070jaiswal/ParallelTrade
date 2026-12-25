@@ -1037,13 +1037,12 @@ function Test({ data, symbol, user, act, report }: Props) {
             ))}
             <small>
               {r.workers === 1
-                ? 'One stock per lane. Select more stocks and workers to compare.'
+                ? 'Single-worker replay. Select more stocks and workers to test parallel execution.'
                 : (median(0) / median(1)).toFixed(2) +
                   '× serial speed · ' +
                   (median(0) > median(1) ? 'Parallel' : 'Serial') +
                   ' faster'}{' '}
-              · Median of {r.timings.length} paired trials. Includes worker setup and replay, excludes
-              file I/O.
+              · Median of {r.timings.length} paired trials. Engine time includes worker setup on first use and excludes file I/O.
             </small>
           </section>
           <section className="card universe">

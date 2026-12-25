@@ -125,6 +125,8 @@ def ui(page, url):
     page.get_by_label("Use a sample").select_option("market.csv")
     expect(page.get_by_label("Execution mode")).to_have_value("precompute")
     click("Start simulation")
+    # The previous result stays visible until the new replay has been decoded.
+    expect(page.get_by_label("Execution mode")).not_to_be_visible(timeout=30000)
     has(".resultLine", "18,750 bars")
     has(".resultLine", "2 modes verified")
     has(".badge", "Serial match")

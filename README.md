@@ -1,4 +1,4 @@
-# ParallelTrade 1.0
+# ParallelTrade 1.1
 
 A private NSE research and paper-trading workspace with a C++20 engine, a React dashboard and SQLite accounts.
 
@@ -13,6 +13,10 @@ Install Python 3.11+, CMake 3.20+ and a C++20 compiler with chrono formatting su
 - **Execution lab** opens the real minute session and retains earlier demonstrations.
 
 Read the [market guide](docs/MARKETS.md) for exact sources, refresh commands, account storage, setup, assumptions, benchmark results and limitations. Use privately. No public redistribution or broker trading rights are implied.
+
+## Real-data performance
+
+[Breakout latency measurements](docs/LATENCY.md) include paired serial and parallel replays, first-use costs, the previous release and raw timings. The two-worker median speedups were 3.72× daily and 1.86× intraday on the test host.
 
 ## Execution lab examples
 

@@ -1,9 +1,10 @@
 // Daily research engine. Evaluate independent price histories in parallel.
 // A single coordinator processes exits, then entries in symbol order at each open.
+#include "scheduler/block_team.hpp"
 #include "strategy/robust.hpp"
+#include <bit>
 #include <cmath>
 #include <iostream>
-#include <thread>
 
 using namespace paralleltrade;
 using Clock = std::chrono::steady_clock;
@@ -77,26 +78,65 @@ void signals(const Session &session, const Config &cfg, Signals &out, int id) {
     }
 }
 
-Result replay(const Config &cfg, const Session &session, int workers) {
-    std::vector<Signals> entries(cfg.n, Signals(cfg.days));
-    auto scan = [&](int lane) {
-        for (int s = lane; s < cfg.n; s += workers)
-            signals(session, cfg, entries[s], s);
-    };
-    std::vector<std::jthread> pool;
-    for (int lane = 1; lane < workers; ++lane)
-        pool.emplace_back(scan, lane);
-    scan(0);
-    for (auto &t : pool)
-        t.join();
+// The daily loader permits only leading zeros before a listing. With three
+// nonzero prior closes each day can therefore be evaluated independently.
+// Keep the scalar symbol-by-symbol evaluator as a separate correctness oracle.
+using Mask = std::uint64_t;
+template <bool robust>
+void scan_days(const Session &session, std::vector<Mask> &masks, std::size_t workers) {
+    const auto &days = session.groups;
+    const auto blocks = std::min(days.size(), workers * 8);
+    run_blocks(workers, blocks, [&](std::size_t, std::size_t block) {
+        const auto begin = std::max<std::size_t>(robust ? 31 : 3, block * days.size() / blocks);
+        const auto end = (block + 1) * days.size() / blocks;
+        for (auto i = begin; i < end; ++i) {
+            const auto &today = days[i].bars;
+            const auto &a = days[i - 3].bars;
+            const auto &b = days[i - 2].bars;
+            const auto &c = days[i - 1].bars;
+            Mask buys = 0;
+            for (std::size_t j = 0; j < today.size(); ++j) {
+                const History h{{a[j].close, b[j].close, c[j].close}, 3};
+                const auto checks = evaluate(today[j], h);
+                bool hit = a[j].close && checks.breakout && checks.liquid && checks.bullish;
+                if constexpr (robust)
+                    hit = hit && days[i - 31].bars[j].close && robust_breakout(session, i, today[j]);
+                buys |= Mask(hit) << j;
+            }
+            masks[i] = buys;
+        }
+    });
+}
+
+Result replay(const Config &cfg, const Session &session, int workers, bool optimized) {
+    const bool packed = optimized && (cfg.rule == "Breakout" || cfg.rule == "Robust");
+    std::vector<Signals> entries;
+    std::vector<Mask> masks;
+    if (packed) {
+        masks.resize(cfg.days);
+        if (cfg.rule == "Robust")
+            scan_days<true>(session, masks, workers);
+        else
+            scan_days<false>(session, masks, workers);
+    } else {
+        entries.assign(cfg.n, Signals(cfg.days));
+        run_blocks(workers, cfg.n, [&](auto, auto s) { signals(session, cfg, entries[s], s); });
+    }
 
     Result r;
+    r.curve.reserve(cfg.days);
+    r.trades.reserve(cfg.days);
     std::vector<Trade> held(cfg.n);
     int positions = 0;
     Paise cash = cfg.capital, peak = cash;
     const Paise budget = cfg.capital * cfg.allocation / 100;
     auto bps = [](Paise amount, int rate) { return (amount * rate + 5000) / 10000; };
     for (int day = 0; day < cfg.days; ++day) {
+        if (r.stopped >= 0 && positions == 0) {
+            // No open positions and no more entries. The remaining marks are cash.
+            r.curve.resize(cfg.days, cash);
+            break;
+        }
         const auto &bars = session.groups[day].bars;
         for (int s = 0; s < cfg.n; ++s) {
             auto &trade = held[s];
@@ -113,9 +153,9 @@ Result replay(const Config &cfg, const Session &session, int workers) {
             --positions;
         }
         if (day > 0 && day + cfg.hold < cfg.days && r.stopped < 0) {
-            for (int s = 0; s < cfg.n; ++s) {
-                if (!entries[s][day - 1] || held[s].qty)
-                    continue;
+            auto enter = [&](int s) {
+                if (held[s].qty)
+                    return;
                 auto fill = bars[s].open + bps(bars[s].open, cfg.slip);
                 if (!fill)
                     throw std::runtime_error("Missing opening price");
@@ -123,11 +163,20 @@ Result replay(const Config &cfg, const Session &session, int workers) {
                 auto cost = fill * qty, fee = bps(cost, cfg.fee);
                 if (!qty || cost + fee > cash || positions >= cfg.limit) {
                     ++r.skipped;
-                    continue;
+                    return;
                 }
                 held[s] = {s, day, day + cfg.hold, qty, fill, 0, fee, 0};
                 cash -= cost + fee;
                 ++positions;
+            };
+            if (packed) {
+                // Ascending bit order preserves the original cash priority.
+                for (auto mask = masks[day - 1]; mask; mask &= mask - 1)
+                    enter(std::countr_zero(mask));
+            } else {
+                for (int s = 0; s < cfg.n; ++s)
+                    if (entries[s][day - 1])
+                        enter(s);
             }
         }
         Paise equity = cash;
@@ -176,7 +225,7 @@ int main() {
         for (int round = 0; round < 2; ++round) {
             int k = (round + i) % 2;
             auto begin = Clock::now();
-            pair[k] = replay(c, session, k ? c.workers : 1);
+            pair[k] = replay(c, session, k ? c.workers : 1, k != 0);
             ns[k] = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - begin).count();
         }
         if (pair[0] != pair[1])

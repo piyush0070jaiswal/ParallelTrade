@@ -62,6 +62,30 @@ int main(int argc, char** argv) try {
                 }
             }
         }
+    } else if (what == "reuse") {
+        // Cross two mask word boundaries. Exercise both fills and low volume.
+        for (SymbolId id = s.symbols.size(); id < 129; ++id) {
+            s.symbols.push_back("T" + std::to_string(id));
+            for (std::size_t i=0; i<s.groups.size(); ++i) {
+                auto& bars = s.groups[i].bars;
+                auto b = bars[id%5];
+                b.symbol = id;
+                if ((id+i)%7==0) b.volume = 0;
+                bars.push_back(b);
+            }
+        }
+        const auto ref = simulate(s, 50000000);
+        for (int n=0; n<5; ++n) {
+            for (auto lanes : {2,4,1,3,2}) {
+                e.workers = lanes;
+                e.trace = n%2;
+                equal_records(ref,simulate(s,50000000,e));
+            }
+            e.hook = [](auto i,auto j,auto){ if (i==31 && j==65) throw std::runtime_error("failure"); };
+            rejects([&]{ simulate(s,50000000,e); });
+            e.hook = {};
+            equal_records(ref,simulate(s,50000000,e));
+        }
     } else if (what == "sparse") {
         // Dense rising signals force consecutive candidates. Large gaps can
         // reject reservations. Low-volume rows force HOLD or a scheduled exit.

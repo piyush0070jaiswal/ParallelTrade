@@ -33,6 +33,8 @@ CAGR uses calendar days when at least one year is covered. Maximum drawdown uses
 
 ### Measured results
 
+See the [1.1 latency comparison](LATENCY.md) for the current Breakout engine. The six-strategy measurements below are from 1.0.
+
 [Detailed results](evidence/market/daily.csv) and [21 paired trials per rule](evidence/market/trials.csv) used a Linux Release build with GCC 14.2 and four CPU cores available. Two workers and serial produced the same daily equity, trade records, skipped counts and risk-halt dates in all 126 pairs. Work includes signal evaluation, worker setup and portfolio accounting. File loading, parsing and rendering are excluded. Run order alternates. Timings vary with hardware and system load.
 
 The default daily breakout run started at ₹1,00,000 with 10% per entry, eight positions maximum, one session held, 10 bps of fees and 5 bps of slippage each way. It halted new entries on 13 June 2022 after hitting the 20% drawdown trigger. Final cash was ₹78,389.66, a 21.61% loss over 848 trades. All six default strategies lost money in this test. A timing improvement conveys no investment advantage.
