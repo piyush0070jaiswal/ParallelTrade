@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ParallelTrade VERSION 0.8.0 LANGUAGES CXX)
+project(ParallelTrade VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(replay src/replay/session.cpp src/replay/events.cpp)
@@ -12,6 +12,8 @@ add_library(simulation src/scheduler/graph.cpp src/scheduler/workers.cpp src/met
 target_link_libraries(simulation PUBLIC replay Threads::Threads)
 add_executable(paralleltrade src/main.cpp)
 target_link_libraries(paralleltrade PRIVATE simulation)
+add_executable(research src/research.cpp)
+target_link_libraries(research PRIVATE replay Threads::Threads)
 
 option(PT_NATIVE "Optimize for this CPU (non-portable)" OFF)
 option(PT_IPO "Link-time optimization in Release" OFF)

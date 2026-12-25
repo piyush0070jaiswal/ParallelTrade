@@ -1,0 +1,1739 @@
+import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Activity,
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  Bell,
+  Bookmark,
+  CalendarDays,
+  ChartCandlestick,
+  CheckCircle2,
+  CircleUserRound,
+  Database,
+  Download,
+  ExternalLink,
+  FlaskConical,
+  LineChart,
+  ListFilter,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  Star,
+  Wallet,
+  X,
+} from 'lucide-react'
+
+type Bar = [string, number, number, number, number, number]
+type Member = { name: string; sector: string; key: string }
+type Catalog = {
+  members: Record<string, Member>
+  start: string
+  end: string
+  session: string
+  quotes: Record<string, Bar[]>
+  rules: string[]
+  daily: number
+  minuteCount: number
+  counts: Record<string, [number, string]>
+  checks: Record<string, { matched: number; url: string }>
+  broker: boolean
+}
+type Config = {
+  start: string
+  end: string
+  symbols: string[]
+  rule: string
+  hold: number
+  workers: number
+  fee: number
+  slip: number
+  halt: number
+  limit: number
+  allocation: number
+  capital: number
+}
+type Order = [string, string, string, number, number, number]
+type Book = {
+  date?: string
+  cash: number
+  positions: Record<string, number>
+  orders: Order[]
+  step: number
+  version: number
+}
+type User = {
+  name: string | null
+  watch: string[]
+  alerts: Record<string, [number, boolean]>
+  saved: Config[]
+  books: Record<string, Book>
+}
+type Props = {
+  data: Catalog
+  user: User
+  symbol: string
+  pick: (s: string) => void
+  act: (path: string, p?: object) => Promise<boolean>
+  report: (msg: string) => void
+}
+type Result = {
+  dates: string[]
+  config: Config
+  benchmark: number[]
+  symbols: string[]
+  workers: number
+  trades: number[][]
+  curve: number[]
+  timings: number[][]
+  sharpe: number | null
+  cagr: number | null
+  drawdown: number
+  wins: number
+  factor: number | null
+  fees: number
+  pnl: number
+  skipped: number
+  partial: string[]
+  stopped: number
+}
+const index = 'NIFTY 50'
+const numeric = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const money = (p: number) => (p < 0 ? '−' : '') + '₹' + numeric.format(Math.abs(p) / 100)
+const pct = (n: number) => (n > 0 ? '+' : '') + (n * 100).toFixed(2) + '%'
+const tone = (n: number) => (n > 0 ? 'up' : n < 0 ? 'down' : '')
+const num = (n: number) => n.toLocaleString('en-IN')
+const fmt = (s: string) =>
+  new Date(s.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+const change = (rows: Bar[]) => rows[1][4] / rows[0][4] - 1
+const label = (s: string) => (s.length > 10 ? s.slice(11, 16) : fmt(s))
+const short = (s: string) => (s.length > 10 ? s.slice(11, 16) : fmt(s).split(' ').slice(0, 2).join(' '))
+async function api<T>(path: string, p: object = {}): Promise<T> {
+  const r = await fetch('/api/market/' + path, {
+    method: 'POST',
+    headers: { 'X-PT': 'research', 'Content-Type': 'application/json' },
+    body: JSON.stringify(p),
+  })
+  const v = await r.json()
+  if (!r.ok) throw Error(v.error || 'Request failed')
+  return v
+}
+function csv(name: string, rows: (string | number)[][]) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(
+    new Blob(
+      [
+        rows
+          .map((row) => row.map((x) => '"' + String(x).replaceAll('"', '""') + '"').join(','))
+          .join('\r\n'),
+      ],
+      { type: 'text/csv' },
+    ),
+  )
+  a.download = name + '.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+function Seg({ items, current, set }: { items: string[]; current: string; set: (x: string) => void }) {
+  return (
+    <div className="seg">
+      {items.map((x) => (
+        <button key={x} type="button" aria-pressed={x === current} onClick={() => set(x)}>
+          {x}
+        </button>
+      ))}
+    </div>
+  )
+}
+function SymbolSelect({
+  data,
+  symbol,
+  pick,
+  include = false,
+}: {
+  data: Catalog
+  symbol: string
+  pick: (s: string) => void
+  include?: boolean
+}) {
+  return (
+    <select
+      aria-label="Select instrument"
+      className="stock"
+      value={symbol}
+      onChange={(e) => pick(e.target.value)}
+    >
+      {[...(include ? [index] : []), ...Object.keys(data.members).sort()].map((s) => (
+        <option key={s}>{s}</option>
+      ))}
+    </select>
+  )
+}
+function Chart({
+  bars,
+  compare,
+  candles = false,
+  points = false,
+}: {
+  bars: Bar[]
+  compare?: number[]
+  candles?: boolean
+  points?: boolean
+}) {
+  const [at, hover] = useState<number | null>(null)
+  const id = at === null ? bars.length - 1 : Math.min(at, bars.length - 1)
+  const W = 790,
+    H = 221,
+    n = bars.length
+  const lo = Math.min(...bars.map((b) => (candles ? b[3] : b[4])), ...(compare || [])),
+    hi = Math.max(...bars.map((b) => (candles ? b[2] : b[4])), ...(compare || []))
+  const step = (hi - lo || 100) / 4
+  const y = (v: number) => 8 + (((hi - v) / step) * (H - 16)) / 4
+  const x = (i: number) => ((i + 0.5) * W) / n
+  const path = (vals: number[]) =>
+    vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(v).toFixed(2)).join(' ')
+  const curve = path(bars.map((b) => b[4]))
+  const volume = Math.max(0, ...bars.map((b) => b[5]))
+  const candleWidth = Math.max(0.65, Math.min(15, (W / n) * 0.68))
+  const price = (v: number) => (points ? numeric.format(v / 100) : money(v))
+  const a = bars[id]
+  return (
+    <div
+      className="chart"
+      role="slider"
+      tabIndex={0}
+      aria-label="Explore chart"
+      aria-valuemin={0}
+      aria-valuemax={n - 1}
+      aria-valuenow={id}
+      aria-valuetext={label(a[0]) + ' ' + price(a[4])}
+      onPointerMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        hover(Math.max(0, Math.min(n - 1, Math.floor((n * (e.clientX - r.left)) / r.width))))
+      }}
+      onPointerLeave={() => hover(null)}
+      onBlur={() => hover(null)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault()
+          hover(Math.min(n - 1, Math.max(0, id + (e.key === 'ArrowLeft' ? -1 : 1))))
+        }
+        if (e.key === 'Escape') hover(null)
+      }}
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div className="gridline" key={i} style={{ top: y(hi - step * i) / 2.7 + '%' }}>
+          <span>{num(Math.round((hi - step * i) / 100))}</span>
+        </div>
+      ))}
+      <svg viewBox="0 0 790 270" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="fade" x2="0" y2="1">
+            <stop stopColor="#386aff" stopOpacity=".22" />
+            <stop offset="1" stopColor="#386aff" stopOpacity=".01" />
+          </linearGradient>
+        </defs>
+        {volume > 0 &&
+          bars.map((b, i) => (
+            <rect
+              key={i}
+              x={x(i) - candleWidth / 2}
+              width={candleWidth}
+              y={268 - (37 * b[5]) / volume}
+              height={(37 * b[5]) / volume}
+              fill={b[4] >= b[1] ? '#98ded0' : '#ffb5c2'}
+            />
+          ))}
+        {compare && (
+          <path
+            d={path(compare)}
+            fill="none"
+            stroke="#a5adc6"
+            strokeWidth="1.7"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+        {candles ? (
+          bars.map((b, i) => {
+            const color = b[4] >= b[1] ? '#09aa83' : '#ed647d'
+            return (
+              <g key={i}>
+                <path d={'M' + x(i) + ' ' + y(b[2]) + 'V' + y(b[3])} stroke={color} />
+                <rect
+                  x={x(i) - candleWidth / 2}
+                  width={candleWidth}
+                  y={Math.min(y(b[1]), y(b[4]))}
+                  height={Math.max(1, Math.abs(y(b[1]) - y(b[4])))}
+                  fill={color}
+                />
+              </g>
+            )
+          })
+        ) : (
+          <>
+            <path d={curve + ' L' + x(n - 1) + ' 225 L' + x(0) + ' 225 Z'} fill="url(#fade)" />
+            <path
+              d={curve}
+              fill="none"
+              stroke="#3767f6"
+              strokeLinejoin="round"
+              strokeWidth="2.2"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        )}
+      </svg>
+      {[0, 0.25, 0.5, 0.75, 1].map((r) => (
+        <span className="tick" key={r} style={{ left: r * 100 + '%' }}>
+          {bars.at(-1)![0].slice(0, 4) !== bars[0][0].slice(0, 4)
+            ? fmt(bars[Math.round(r * (n - 1))][0]).slice(-8)
+            : short(bars[Math.round(r * (n - 1))][0])}
+        </span>
+      ))}
+      {at !== null && (
+        <div className="cursor" style={{ left: (x(id) / W) * 100 + '%' }}>
+          <aside style={id > n / 2 ? { right: 6 } : { left: 6 }}>
+            {label(a[0])}
+            <br />
+            {compare ? 'Equity ' : 'Close '}
+            {price(a[4])}
+            {compare ? (
+              <>
+                <br />
+                Index {money(compare[id])}
+              </>
+            ) : (
+              <>
+                <br />
+                Open {price(a[1])}
+                <br />
+                High {price(a[2])}
+                <br />
+                Low {price(a[3])}
+                {volume > 0 && (
+                  <>
+                    <br />
+                    Vol {num(a[5])}
+                  </>
+                )}
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  )
+}
+function Stat({
+  title,
+  value,
+  sub,
+  color = '',
+  icon,
+}: {
+  title: string
+  value: string
+  sub: ReactNode
+  color?: string
+  icon?: ReactNode
+}) {
+  return (
+    <div className="card stat">
+      <div className="row">
+        {title}
+        {icon}
+      </div>
+      <strong className={color}>{value}</strong>
+      <small>{sub}</small>
+    </div>
+  )
+}
+function Delta({ n }: { n: number }) {
+  return (
+    <span className={'delta ' + tone(n)}>
+      {n > 0 ? <ArrowUpRight /> : n < 0 ? <ArrowDownRight /> : null}
+      {pct(n)}
+    </span>
+  )
+}
+function Markets({ data, user, symbol, pick, act, report, trade }: Props & { trade: () => void }) {
+  const [range, setRange] = useState('3M'),
+    [kind, setKind] = useState('Line'),
+    [query, search] = useState(''),
+    [sector, setSector] = useState('All sectors'),
+    [sort, sortBy] = useState('Change')
+  const [series, setSeries] = useState<{ daily: Bar[]; minutes: Bar[] } | null>(null)
+  const [alert, toggle] = useState(false)
+  useEffect(() => {
+    let active = true
+    setSeries(null)
+    toggle(false)
+    api<{ daily: Bar[]; minutes: Bar[] }>('bars', { symbol })
+      .then((v) => {
+        if (active) setSeries(v)
+      })
+      .catch((e) => report(e.message))
+    return () => {
+      active = false
+    }
+  }, [symbol])
+  const q = data.quotes,
+    names = Object.keys(data.members).sort((a, b) => change(q[b]) - change(q[a]))
+  const gain = names[0],
+    loss = names.at(-1)!,
+    up = names.filter((s) => change(q[s]) > 0).length,
+    down = names.filter((s) => change(q[s]) < 0).length
+  const main = q[symbol],
+    close = main[1][4],
+    isIndex = symbol === index
+  const daily = series?.daily || [],
+    last = daily.at(-1)?.[0] || data.end
+  const from = new Date(last + 'T00:00Z')
+  from.setUTCMonth(from.getUTCMonth() - ({ '1M': 1, '3M': 3, '1Y': 12, '5Y': 60 }[range] || 1))
+  const bars =
+    (range === '1D' && !isIndex
+      ? series?.minutes
+      : daily.filter((b) => b[0] >= from.toISOString().slice(0, 10))) || []
+  const shown = names.filter(
+    (s) =>
+      (sector === 'All sectors' || data.members[s].sector === sector) &&
+      (s + ' ' + data.members[s].name).toLowerCase().includes(query.toLowerCase()),
+  )
+  if (sort === 'Symbol') shown.sort()
+  if (sort === 'Volume') shown.sort((a, b) => q[b][1][5] - q[a][1][5])
+  const choose = (s: string) => {
+    if (s === index && range === '1D') setRange('3M')
+    pick(s)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const watch = (s: string) => (
+    <button
+      className="icon"
+      title={user.watch.includes(s) ? 'Remove from watchlist' : 'Add to watchlist'}
+      aria-label={'Watch ' + s}
+      onClick={() => act('watch', { symbol: s })}
+    >
+      <Star
+        fill={user.watch.includes(s) ? '#f6b831' : 'none'}
+        color={user.watch.includes(s) ? '#e9a21b' : 'currentColor'}
+      />
+    </button>
+  )
+  return (
+    <>
+      <div className="stats">
+        <button onClick={() => choose(index)}>
+          <Stat
+            title="NIFTY 50"
+            icon={<LineChart />}
+            value={numeric.format(q[index][1][4] / 100)}
+            sub={
+              <>
+                <Delta n={change(q[index])} /> vs prior close
+              </>
+            }
+          />
+        </button>
+        <Stat
+          title="Market breadth"
+          icon={<Activity />}
+          value={up + ' up · ' + down + ' down'}
+          sub={
+            <div className="breadth">
+              <div style={{ width: up * 2 + '%' }} />
+            </div>
+          }
+        />
+        {[gain, loss].map((s, i) => (
+          <button key={s} onClick={() => choose(s)}>
+            <Stat
+              title={i ? 'Top loser' : 'Top gainer'}
+              icon={i ? <ArrowDownRight /> : <ArrowUpRight />}
+              value={s}
+              sub={
+                <>
+                  <Delta n={change(q[s])} /> {money(q[s][1][4])}
+                </>
+              }
+            />
+          </button>
+        ))}
+      </div>
+      <div className="overview">
+        <section className="card price">
+          <div className="row wrap">
+            <div>
+              <div className="inline">
+                <SymbolSelect {...{ data, symbol, pick: choose }} include />
+                {!isIndex && watch(symbol)}
+              </div>
+              <small>{isIndex ? 'NSE benchmark · points' : data.members[symbol].name + ' · NSE'}</small>
+            </div>
+            <div className="inline">
+              {!isIndex && (
+                <button className="outline" onClick={() => toggle(!alert)}>
+                  <Bell />
+                  {user.alerts[symbol] ? 'Edit alert' : 'Alert'}
+                </button>
+              )}
+              <button className="primary" disabled={isIndex} onClick={trade}>
+                Paper trade
+              </button>
+            </div>
+          </div>
+          {alert && !isIndex && (
+            <form
+              className="alert inline wrap"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const form = new FormData(e.currentTarget)
+                if (
+                  await act('alert', {
+                    symbol,
+                    target: Math.round(Number(form.get('price')) * 100),
+                    above: form.get('test') === 'At or above',
+                  })
+                )
+                  toggle(false)
+              }}
+            >
+              <select
+                name="test"
+                defaultValue={user.alerts[symbol]?.[1] === false ? 'At or below' : 'At or above'}
+              >
+                <option>At or above</option>
+                <option>At or below</option>
+              </select>
+              <input
+                name="price"
+                aria-label="Alert price"
+                type="number"
+                min=".01"
+                step=".01"
+                defaultValue={(user.alerts[symbol]?.[0] || close) / 100}
+                required
+              />
+              <button className="primary">Save</button>
+              {user.alerts[symbol] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    act('alert', { symbol, target: 0 })
+                    toggle(false)
+                  }}
+                >
+                  Remove
+                </button>
+              )}
+              <small>Checked against snapshot closes and quotes viewed in this tab.</small>
+            </form>
+          )}
+          <div className="row wrap quote">
+            <div className="inline">
+              <strong>{isIndex ? numeric.format(close / 100) : money(close)}</strong>
+              <Delta n={change(main)} />
+              <small>1 day</small>
+            </div>
+            <div className="inline">
+              <Seg
+                items={[...(!isIndex && series?.minutes.length ? ['1D'] : []), '1M', '3M', '1Y', '5Y']}
+                current={range}
+                set={setRange}
+              />
+              <button
+                className="icon outline"
+                aria-label="Toggle candles"
+                onClick={() => setKind(kind === 'Line' ? 'Candles' : 'Line')}
+              >
+                {kind === 'Line' ? <ChartCandlestick /> : <LineChart />}
+              </button>
+            </div>
+          </div>
+          {bars.length ? (
+            <Chart bars={bars} candles={kind !== 'Line'} points={isIndex} />
+          ) : (
+            <div className="empty">Loading bars…</div>
+          )}
+          <div className="row wrap foot">
+            <small>
+              {range === '1D'
+                ? '1-minute bars · ' + fmt(data.session) + ' IST'
+                : 'Daily bars · ' + (bars.length ? fmt(bars[0][0]) + ' – ' + fmt(last) : '')}
+            </small>
+            <small>
+              {range === '1D' ? 'Regular hours' : num(bars.length) + ' sessions'}
+              {!isIndex ? ' · Volume below' : ''}
+            </small>
+          </div>
+        </section>
+        <section className="card list">
+          <div className="row">
+            <h2>
+              <Star />
+              Watchlist
+            </h2>
+            <small>{user.watch.length} stocks</small>
+          </div>
+          <div className="watch">
+            {user.watch.map((s) => (
+              <div key={s} className={'row watchrow ' + (symbol === s ? 'selected' : '')}>
+                <button onClick={() => choose(s)}>
+                  <b>{s}</b>
+                  <small>{data.members[s].sector}</small>
+                </button>
+                <div>
+                  <b>{money(q[s][1][4])}</b>
+                  <small className={tone(change(q[s]))}>{pct(change(q[s]))}</small>
+                </div>
+                {watch(s)}
+              </div>
+            ))}
+          </div>
+          <a className="all" href="#universe">
+            <Plus />
+            Manage watchlist
+          </a>
+        </section>
+      </div>
+      {Object.keys(user.alerts).length > 0 && (
+        <section className="card inline wrap alerts">
+          <h2>
+            <Bell />
+            Alerts
+          </h2>
+          {Object.entries(user.alerts).map(([s, [v, above]]) => (
+            <button key={s} className="outline" onClick={() => choose(s)}>
+              {s} {above ? '≥' : '≤'} {money(v)}{' '}
+              {(above ? q[s][1][4] >= v : q[s][1][4] <= v) ? '· Hit at close' : '· Waiting'}
+            </button>
+          ))}
+        </section>
+      )}
+      <section className="card universe" id="universe">
+        <div className="row wrap toolbar">
+          <h2>
+            <ListFilter />
+            NIFTY 50 stocks
+          </h2>
+          <div className="inline wrap">
+            <label className="search">
+              <Search />
+              <input
+                placeholder="Search stocks"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <select aria-label="Sector" value={sector} onChange={(e) => setSector(e.target.value)}>
+              {[
+                'All sectors',
+                ...Array.from(new Set(Object.values(data.members).map((m) => m.sector))).sort(),
+              ].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <select aria-label="Sort by" value={sort} onChange={(e) => sortBy(e.target.value)}>
+              <option>Change</option>
+              <option>Volume</option>
+              <option>Symbol</option>
+            </select>
+          </div>
+        </div>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                {['', 'Stock', 'Sector', 'Close', '1D change', 'High', 'Low', 'Volume'].map((t) => (
+                  <th key={t}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((s) => (
+                <tr key={s}>
+                  <td>{watch(s)}</td>
+                  <td>
+                    <button onClick={() => choose(s)}>{s}</button>
+                    <small>{data.members[s].name}</small>
+                  </td>
+                  <td>{data.members[s].sector}</td>
+                  <td>{money(q[s][1][4])}</td>
+                  <td>
+                    <Delta n={change(q[s])} />
+                  </td>
+                  <td>{money(q[s][1][2])}</td>
+                  <td>{money(q[s][1][3])}</td>
+                  <td>{num(q[s][1][5])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!shown.length && <p>No matching stocks.</p>}
+        </div>
+      </section>
+    </>
+  )
+}
+const descriptions: Record<string, string> = {
+  Breakout: 'Close above the previous three closes and today’s open, with at least 500 shares traded.',
+  Robust:
+    'Breakout plus a close more than two median absolute deviations above the prior 31-day median.',
+  SMA: '10-day simple average crosses above the 30-day average.',
+  RSI: '14-day simple RSI below 30, calculated from closing prices.',
+  MACD: '12/26-day MACD crosses above its 9-day signal after 35 closes.',
+  Bollinger: 'Close below the 20-day average minus two population standard deviations.',
+}
+function Test({ data, symbol, user, act, report }: Props) {
+  const [config, edit] = useState<Config>({
+    start: data.start,
+    end: data.end,
+    rule: 'Breakout',
+    capital: 100000,
+    hold: 1,
+    fee: 10,
+    slip: 5,
+    limit: 8,
+    allocation: 10,
+    halt: 20,
+    workers: 2,
+    symbols: [],
+  })
+  const [result, show] = useState<Result | null>(null),
+    [busy, wait] = useState(false),
+    [page, to] = useState(0)
+  const [comparison, compare] = useState<Result[]>([])
+  const compareAll = async () => {
+    wait(true)
+    report('')
+    try {
+      const runs: Result[] = []
+      for (const rule of data.rules)
+        runs.push(await api<Result>('test', { config: { ...config, rule } }))
+      compare(runs)
+      show(runs.find((x) => x.config.rule === config.rule) || runs[0])
+      to(0)
+    } catch (e) {
+      report((e as Error).message)
+    } finally {
+      wait(false)
+    }
+  }
+  const set = (k: string, v: unknown) => edit((prev) => ({ ...prev, [k]: v }))
+  const scope = !config.symbols.length
+    ? 'All 50'
+    : config.symbols.length === 1
+      ? 'Single stock'
+      : 'Watchlist'
+  const run = async (c: Config) => {
+    wait(true)
+    compare([])
+    report('')
+    try {
+      show(await api<Result>('test', { config: c }))
+      to(0)
+    } catch (e) {
+      report((e as Error).message)
+    } finally {
+      wait(false)
+    }
+  }
+  useEffect(() => {
+    run(config)
+  }, [])
+  const field = (k: keyof Config, title: string, min: number, max: number) => (
+    <label>
+      {title}
+      <input
+        required
+        type="number"
+        value={String(config[k])}
+        min={min}
+        max={max}
+        onChange={(e) => set(k, +e.target.value)}
+      />
+    </label>
+  )
+  const r = result
+  const median = (k: number) =>
+    r ? r.timings.map((t) => t[k] / 1e6).sort((a, b) => a - b)[Math.floor(r.timings.length / 2)] : 0
+  const headings = [
+    'Symbol',
+    'Entry',
+    'Exit',
+    'Quantity',
+    'Buy (₹)',
+    'Sell (₹)',
+    'Fees (₹)',
+    'Net P&L (₹)',
+  ]
+  const trades = r
+    ? r.trades.map(([s, a, b, n, buy, sell, fees, pnl]) => [
+        r.symbols[s],
+        r.dates[a],
+        r.dates[b],
+        n,
+        buy / 100,
+        sell / 100,
+        fees / 100,
+        pnl / 100,
+      ])
+    : []
+  return (
+    <div className="layout">
+      <div>
+        <form
+          className="card settings"
+          onSubmit={(e) => {
+            e.preventDefault()
+            run(config)
+          }}
+        >
+          <h2>
+            <FlaskConical />
+            Strategy settings
+          </h2>
+          <label>
+            Strategy
+            <select
+              aria-label="Strategy"
+              value={config.rule}
+              onChange={(e) => set('rule', e.target.value)}
+            >
+              {data.rules.map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          <p>{descriptions[config.rule]}</p>
+          <label>
+            Stock universe
+            <select
+              aria-label="Stock universe"
+              value={scope}
+              onChange={(e) =>
+                set(
+                  'symbols',
+                  e.target.value === 'All 50'
+                    ? []
+                    : e.target.value === 'Single stock'
+                      ? [symbol === index ? 'RELIANCE' : symbol]
+                      : user.watch,
+                )
+              }
+            >
+              <option>All 50</option>
+              <option>Single stock</option>
+              <option disabled={user.watch.length < 2}>Watchlist</option>
+            </select>
+          </label>
+          {scope === 'Single stock' && (
+            <SymbolSelect data={data} symbol={config.symbols[0]} pick={(s) => set('symbols', [s])} />
+          )}
+          {scope === 'Watchlist' && <p>{config.symbols.join(', ')}</p>}
+          <div className="fields">
+            {(['start', 'end'] as const).map((k) => (
+              <label key={k}>
+                {k === 'start' ? 'From' : 'Through'}
+                <input
+                  required
+                  type="date"
+                  min={data.start}
+                  max={data.end}
+                  value={config[k]}
+                  onChange={(e) => set(k, e.target.value)}
+                />
+              </label>
+            ))}
+            {field('capital', 'Capital (₹)', 1000, 100000000)}
+            {field('workers', 'Workers', 1, 8)}
+            {field('hold', 'Hold (sessions)', 1, 60)}
+            {field('limit', 'Max positions', 1, 50)}
+            {field('allocation', 'Order size (%)', 1, 100)}
+            {field('halt', 'Drawdown halt (%)', 1, 100)}
+            {field('fee', 'Fees (bps)', 0, 200)}
+            {field('slip', 'Slippage (bps)', 0, 200)}
+          </div>
+          <p>
+            Order size uses initial capital. Costs apply on each side. 10 bps = 0.1%. A halt blocks new
+            entries for the rest of the run.
+          </p>
+          <button className="primary wide" disabled={busy}>
+            <Play />
+            {busy ? 'Checking both modes…' : 'Run backtest'}
+          </button>
+          <button className="outline wide" type="button" disabled={busy} onClick={compareAll}>
+            <BarChart3 />
+            Compare all strategies
+          </button>
+        </form>
+        <div className="card saved">
+          <h2>
+            <Bookmark />
+            Saved setups
+          </h2>
+          {!user.saved.length && <p>Save a result’s settings to rerun it here.</p>}
+          {user.saved.map((c, i) => (
+            <div key={i} className="row">
+              <button
+                disabled={busy}
+                onClick={() => {
+                  edit(c)
+                  run(c)
+                }}
+              >
+                {c.rule} · {c.symbols.length || 50} stocks
+                <small>
+                  {c.start} – {c.end}
+                </small>
+              </button>
+              <button
+                className="icon"
+                aria-label="Remove setup"
+                onClick={() => act('forget', { index: i })}
+              >
+                <X />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+      {!r ? (
+        <div className="card empty">
+          {busy ? 'Running serial and parallel…' : 'Choose a range and run the strategy.'}
+        </div>
+      ) : (
+        <div className="results">
+          <section className="card">
+            <div className="row wrap">
+              <h2>
+                <LineChart />
+                {r.config.rule} · {r.symbols.length === 1 ? r.symbols[0] : r.symbols.length + ' stocks'}
+              </h2>
+              <button className="outline" onClick={() => act('save', { config: r.config })}>
+                <Bookmark />
+                Save setup
+              </button>
+            </div>
+            <small>
+              {fmt(r.dates[0])} – {fmt(r.dates.at(-1)!)} · {num(r.dates.length)} sessions ·{' '}
+              {money(r.curve[0])} initial cash
+            </small>
+            {JSON.stringify(config) !== JSON.stringify(r.config) && (
+              <p className="notice">Settings changed. Run again to update these results.</p>
+            )}
+            <div className="metrics">
+              {(
+                [
+                  ['Final equity', money(r.curve.at(-1)!)],
+                  ['Total return', pct(r.pnl / r.curve[0])],
+                  ['NIFTY 50', pct(r.benchmark.at(-1)! / r.benchmark[0] - 1)],
+                  ['Max drawdown', pct(-r.drawdown)],
+                  ['Sharpe ratio', r.sharpe?.toFixed(2) ?? '—'],
+                  ['CAGR', r.cagr === null ? '—' : pct(r.cagr)],
+                  ['Win rate', trades.length ? ((100 * r.wins) / trades.length).toFixed(1) + '%' : '—'],
+                  ['Profit factor', r.factor?.toFixed(2) ?? '—'],
+                ] as string[][]
+              ).map(([k, v]) => (
+                <div key={k}>
+                  <small>{k}</small>
+                  <b className={v.startsWith('+') ? 'up' : v.startsWith('-') ? 'down' : ''}>{v}</b>
+                </div>
+              ))}
+            </div>
+            <div className="inline key">
+              <i />
+              Portfolio
+              <i />
+              NIFTY 50 on equal capital
+            </div>
+            <Chart
+              bars={r.curve.map((v, i) => [r.dates[i], 0, 0, 0, v, 0])}
+              compare={r.benchmark.map((v) => (v * r.curve[0]) / r.benchmark[0])}
+            />
+            {r.stopped >= 0 && (
+              <p className="notice">
+                Drawdown halt triggered on {fmt(r.dates[r.stopped])}. Scheduled exits still filled.
+              </p>
+            )}
+            <p>
+              Signals at close, fills at the next open. {r.config.hold} session hold · {r.config.fee} bps
+              fees + {r.config.slip} bps slippage per side. {num(r.skipped)} entries skipped by risk
+              limits or available cash.{' '}
+              {r.partial.length ? 'Partial history: ' + r.partial.join(', ') + '.' : ''}
+            </p>
+            <small>
+              Today’s constituent list introduces survivorship bias. Provider prices, no additional
+              dividend credits. Sharpe assumes a zero risk-free rate. CAGR needs one year.
+            </small>
+          </section>
+          {comparison.length > 0 && (
+            <section className="card universe">
+              <div className="toolbar">
+                <h2>Strategies on the same dates and budget</h2>
+                <small>
+                  Select a strategy to inspect its trades. All runs use the same hold and risk settings.
+                </small>
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {['Strategy', 'Trades', 'Return', 'Drawdown', 'Sharpe', 'Net P&L'].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.map((x) => (
+                      <tr key={x.config.rule} className={x === r ? 'selected' : ''}>
+                        <td>
+                          <button
+                            onClick={() => {
+                              show(x)
+                              edit(x.config)
+                              to(0)
+                            }}
+                          >
+                            {x.config.rule}
+                          </button>
+                        </td>
+                        <td>{num(x.trades.length)}</td>
+                        <td className={tone(x.pnl)}>{pct(x.pnl / x.curve[0])}</td>
+                        <td>{pct(-x.drawdown)}</td>
+                        <td>{x.sharpe?.toFixed(2) ?? '—'}</td>
+                        <td>{money(x.pnl)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+          <section className="card performance">
+            <div className="row wrap">
+              <h2>
+                <Activity />
+                Engine comparison
+              </h2>
+              <small className="up">
+                <CheckCircle2 /> Identical trades and balances
+              </small>
+            </div>
+            {['Serial', r.workers > 1 ? 'Parallel · ' + r.workers : 'One worker'].map((s, i) => (
+              <div className="speed" key={s}>
+                <b>{s}</b>
+                <div>
+                  <i style={{ width: (median(i) / Math.max(median(0), median(1))) * 100 + '%' }} />
+                </div>
+                <b>{median(i).toFixed(3)} ms</b>
+              </div>
+            ))}
+            <small>
+              {r.workers === 1
+                ? 'One stock per lane. Select more stocks and workers to compare.'
+                : (median(0) / median(1)).toFixed(2) +
+                  '× serial speed · ' +
+                  (median(0) > median(1) ? 'Parallel' : 'Serial') +
+                  ' faster'}{' '}
+              · Median of {r.timings.length} paired trials. Includes worker setup and replay, excludes
+              file I/O.
+            </small>
+          </section>
+          <section className="card universe">
+            <div className="toolbar row wrap">
+              <div>
+                <h2>{num(trades.length)} closed trades</h2>
+                <small>
+                  {money(r.pnl)} net · {money(r.fees)} fees
+                </small>
+              </div>
+              <div className="inline">
+                <button
+                  className="outline"
+                  onClick={() =>
+                    csv('equity', [
+                      ['Date', 'Equity INR', 'Nifty points'],
+                      ...r.dates.map((v, i) => [v, r.curve[i] / 100, r.benchmark[i] / 100]),
+                    ])
+                  }
+                >
+                  <Download />
+                  Equity
+                </button>
+                <button className="outline" onClick={() => csv('trades', [headings, ...trades])}>
+                  <Download />
+                  Trades
+                </button>
+              </div>
+            </div>
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {headings.map((x) => (
+                      <th key={x}>{x}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {trades.slice(page * 12, page * 12 + 12).map((t, i) => (
+                    <tr key={i}>
+                      {t.map((v, j) => (
+                        <td key={j} className={j === 7 ? tone(+v) : ''}>
+                          {j >= 4 ? numeric.format(+v) : v}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="toolbar row">
+              <button disabled={!page} onClick={() => to(page - 1)}>
+                Previous
+              </button>
+              <small>
+                Page {page + 1} of {Math.max(1, Math.ceil(trades.length / 12))}
+              </small>
+              <button disabled={(page + 1) * 12 >= trades.length} onClick={() => to(page + 1)}>
+                Next
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}
+type Quote = { symbol: string; price: number; stamp: string; broker: boolean }
+function Paper({ data, user, act, symbol, pick, report }: Props) {
+  const [mode, select] = useState('Replay'),
+    [quote, setQuote] = useState<Quote | null>(null),
+    [error, fail] = useState(''),
+    [tick, reload] = useState(0)
+  const [marks, mark] = useState<Record<string, number>>({}),
+    [qty, size] = useState(1),
+    [side, direction] = useState('Buy'),
+    [busy, wait] = useState(false)
+  const [candles, setBars] = useState<Bar[]>([])
+  const live = mode === 'Live',
+    sym = symbol === index ? 'RELIANCE' : symbol
+  const book: Book = user.books[mode.toLowerCase()] || {
+    cash: 10000000,
+    positions: {},
+    orders: [],
+    step: 0,
+    version: 0,
+  }
+  const stale = !live && book.date && book.date !== data.session
+  const step = book.step
+  const fire = async (action: string, extra: object = {}) => {
+    wait(true)
+    try {
+      await act(action, { mode: mode.toLowerCase(), version: book.version, ...extra })
+    } finally {
+      wait(false)
+    }
+  }
+  useEffect(() => {
+    let active = true
+    setQuote(null)
+    fail('')
+    mark({})
+    setBars([])
+    if (!live) {
+      api<Record<string, number>>('marks', { step })
+        .then((m) => {
+          if (active) mark(m)
+        })
+        .catch((e) => report(e.message))
+      api<{ minutes: Bar[] }>('bars', { symbol: sym })
+        .then((r) => {
+          if (active) setBars(r.minutes.slice(0, step + 1))
+        })
+        .catch((e) => report(e.message))
+      return () => {
+        active = false
+      }
+    }
+    const read = async () => {
+      try {
+        const v = await api<Quote>('quote', { symbol: sym })
+        if (active) {
+          setQuote(v)
+          fail('')
+          mark({ [sym]: v.price })
+        }
+      } catch (e) {
+        if (active) {
+          setQuote(null)
+          mark({})
+          fail((e as Error).message)
+        }
+      }
+    }
+    read()
+    const timer = setInterval(read, 30000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [sym, live, step, tick])
+  const price = stale ? 0 : live ? (quote?.symbol === sym ? quote.price : 0) : marks[sym] || 0
+  const stamp = live ? quote?.stamp : candles.at(-1)?.[0]
+  const positions = Object.entries(book.positions),
+    value = positions.reduce((n, [s, q]) => n + q * marks[s], book.cash)
+  const trigger = user.alerts[sym]
+  return (
+    <>
+      <div className="row wrap caption">
+        <Seg items={['Replay', 'Live']} current={mode} set={select} />
+        <small>
+          {live
+            ? 'Upstox · refreshes every 30 seconds · may be delayed'
+            : fmt(data.session) + ' · regular trading session, IST'}
+        </small>
+      </div>
+      <div className="layout">
+        <form
+          className="card settings"
+          onSubmit={(e) => {
+            e.preventDefault()
+            fire('order', { symbol: sym, qty, side, price })
+          }}
+        >
+          <h2>
+            <Wallet />
+            Paper order
+          </h2>
+          <SymbolSelect data={data} symbol={sym} pick={pick} />
+          <div className="row">
+            <strong>{price ? money(price) : '—'}</strong>
+            {live && (
+              <button
+                className="icon"
+                aria-label="Refresh"
+                type="button"
+                onClick={() => reload(tick + 1)}
+              >
+                <RefreshCw />
+              </button>
+            )}
+          </div>
+          <small>
+            {stamp
+              ? fmt(stamp) +
+                ' · ' +
+                stamp.slice(11, 16) +
+                ' IST · ' +
+                (live && quote?.broker ? 'Last trade' : 'Minute close')
+              : 'No fresh quote'}
+          </small>
+          {!!price && trigger && (trigger[1] ? price >= trigger[0] : price <= trigger[0]) && (
+            <p className="notice">Price alert hit at {money(trigger[0])}</p>
+          )}
+          {stale && (
+            <p className="notice">
+              This book belongs to {book.date}. Export and reset to trade the new session.
+            </p>
+          )}
+          {error && <p className="notice">{error}</p>}
+          {!live && (
+            <>
+              <input
+                type="range"
+                aria-label="Replay progress"
+                min="0"
+                max="374"
+                value={step}
+                readOnly
+                disabled
+              />
+              <div className="inline">
+                {[1, 15, 60].map((n) => (
+                  <button
+                    type="button"
+                    className="outline"
+                    key={n}
+                    disabled={busy || step === 374}
+                    onClick={() => fire('advance', { step: n })}
+                  >
+                    +{n}m
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <Seg items={['Buy', 'Sell']} current={side} set={direction} />
+          <label>
+            Shares
+            <input
+              type="number"
+              min="1"
+              max="10000"
+              value={qty}
+              onChange={(e) => size(+e.target.value)}
+              required
+            />
+          </label>
+          <div className="row">
+            <small>Order value</small>
+            <b>{money(price * qty)}</b>
+          </div>
+          <button
+            className="primary wide"
+            disabled={!price || busy || (!live && candles.length !== step + 1)}
+          >
+            {side} with paper cash
+          </button>
+          <p>
+            Simulated fills at the displayed price. No fees, leverage or shorting. ₹25,000 per stock at
+            purchase. No real orders are sent.
+          </p>
+        </form>
+        <div className="results">
+          <section className="card">
+            <div className="row wrap">
+              <h2>{mode} portfolio</h2>
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (confirm('Clear this paper portfolio and its orders?')) fire('reset')
+                }}
+              >
+                Reset book
+              </button>
+            </div>
+            <div className="metrics">
+              <div>
+                <small>Cash</small>
+                <b>{money(book.cash)}</b>
+              </div>
+              <div>
+                <small>Equity</small>
+                <b>{!stale && isFinite(value) ? money(value) : '—'}</b>
+              </div>
+              <div>
+                <small>Net P&L</small>
+                <b className={tone(value - 10000000)}>
+                  {!stale && isFinite(value) ? money(value - 10000000) : '—'}
+                </b>
+              </div>
+              <div>
+                <small>Orders</small>
+                <b>{book.orders.length}</b>
+              </div>
+            </div>
+            {positions.length ? (
+              positions.map(([s, q]) => (
+                <div className="row position" key={s}>
+                  <button disabled={!data.members[s]} onClick={() => pick(s)}>
+                    {s} · {q} shares
+                  </button>
+                  <b>{marks[s] ? money(q * marks[s]) : 'Select for quote'}</b>
+                </div>
+              ))
+            ) : (
+              <p>No open positions. Each book starts with ₹1,00,000.</p>
+            )}
+            {live && (
+              <small>
+                Only the selected stock has a current mark. Total equity is hidden if any mark is
+                missing.
+              </small>
+            )}
+            {!live &&
+              (candles.length >= 2 ? (
+                <>
+                  <h2>{sym} · minute replay</h2>
+                  <Chart bars={candles} candles />
+                </>
+              ) : (
+                <p>Advance the replay clock to see the next completed candles.</p>
+              ))}
+          </section>
+          <section className="card universe">
+            <div className="row toolbar">
+              <h2>Order history</h2>
+              <button
+                className="outline"
+                onClick={() =>
+                  csv('paper-orders', [
+                    ['IST', 'Side', 'Symbol', 'Shares', 'Price (paise)', 'Cash (paise)'],
+                    ...book.orders,
+                  ])
+                }
+              >
+                <Download />
+                CSV
+              </button>
+            </div>
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {['Time (IST)', 'Side', 'Stock', 'Quantity', 'Fill', 'Cash'].map((x) => (
+                      <th key={x}>{x}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {book.orders.map(([t, a, s, n, p, c], i) => (
+                    <tr key={i}>
+                      <td>{t.slice(0, 16).replace('T', ' ')}</td>
+                      <td className={a === 'Buy' ? 'up' : 'down'}>{a}</td>
+                      <td>{s}</td>
+                      <td>{n}</td>
+                      <td>{money(p)}</td>
+                      <td>{money(c)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!book.orders.length && <p className="empty">Your simulated fills will appear here.</p>}
+          </section>
+        </div>
+      </div>
+    </>
+  )
+}
+function Sources({ data }: { data: Catalog }) {
+  return (
+    <div className="sources">
+      <section className="card">
+        <h2>
+          <Database />
+          Source records
+        </h2>
+        <p>
+          <a href="https://www.niftyindices.com/IndexConstituent/ind_nifty50list.csv">
+            NSE Indices · NIFTY 50 constituent CSV ↗
+          </a>
+          <br />
+          One snapshot of the 50 members, mapped by ISIN. This is not historical index membership.
+        </p>
+        <p>
+          <a href="https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/">
+            Upstox · Historical Candle API v3 ↗
+          </a>
+          <br />
+          {num(data.daily)} daily stock candles and the NIFTY 50 price index. Dates range from{' '}
+          {fmt(data.start)} to {fmt(data.end)}. {num(data.minuteCount * 375)} one-minute bars from{' '}
+          {fmt(data.session)}. Regular session only, 09:15–15:29 IST. Daily close and last minute close
+          can differ.
+        </p>
+        {Object.entries(data.checks).map(([d, v]) => (
+          <p key={d}>
+            <a href={v.url}>NSE · Equity report on {fmt(d)} ↗</a>
+            <br />
+            {v.matched} of 50 daily closing prices matched exactly to the paise. This check covers this
+            date only.
+          </p>
+        ))}
+        <p>
+          Prices use the provider’s adjustment conventions. Corporate actions can distort results. There
+          is no separate dividend or tax model. Use for private research subject to provider terms.
+          Confirm rights before distribution.
+        </p>
+        <div className="inline wrap">
+          <a className="outline" href="/sources.json" download>
+            <Download />
+            URLs and checksums
+          </a>
+          <a className="outline" href="/market.csv" download>
+            <Download />
+            Minute CSV
+          </a>
+        </div>
+      </section>
+      <section className="card">
+        <h2>
+          <Activity />
+          Data connections
+        </h2>
+        <p>
+          Upstox {data.broker ? 'broker quotes configured' : 'intraday candles enabled'}. Live paper mode
+          polls only while open and rejects stale quotes. A broker access token is optional for
+          last-trade quotes.
+        </p>
+        <p>
+          Refresh historical prices with the collector on the server, then restart the app. Sign in to
+          keep a watchlist, alert levels, saved setups and paper orders on this server. Guest data
+          expires after seven days.
+        </p>
+        <h2>Minute replay</h2>
+        <p>
+          Choose the NSE real session in Run simulation to compare the original six execution modes.
+          Other built-in examples and saved speed benchmarks are synthetic.
+        </p>
+        <a className="primary" href="/lab">
+          Open execution lab <ExternalLink />
+        </a>
+      </section>
+      <section className="card universe">
+        <div className="toolbar">
+          <h2>Coverage by stock</h2>
+        </div>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>ISIN</th>
+                <th>First day</th>
+                <th>Daily bars</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(data.counts).map(([s, [n, d]]) => (
+                <tr key={s}>
+                  <td>{s}</td>
+                  <td>{data.members[s].key.split('|')[1]}</td>
+                  <td>{d}</td>
+                  <td>{num(n)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )
+}
+const pages = ['Markets', 'Backtest', 'Paper trading', 'Data']
+function App() {
+  const [data, setData] = useState<Catalog>(),
+    [user, setUser] = useState<User>(),
+    [symbol, pick] = useState('RELIANCE'),
+    [page, go] = useState(0)
+  const [error, report] = useState(''),
+    [modal, open] = useState(false),
+    [method, select] = useState('Sign in')
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    Promise.all([api<Catalog>('catalog'), api<User>('me')])
+      .then(([d, u]) => {
+        setData(d)
+        setUser(u)
+      })
+      .catch((e) => report(e.message))
+  }, [])
+  useEffect(() => {
+    if (modal) dialog.current?.showModal()
+  }, [modal])
+  const act = async (path: string, p: object = {}) => {
+    try {
+      report('')
+      if (!user?.name && !['login', 'register', 'guest', 'logout'].includes(path)) await api('guest')
+      setUser(await api<User>(path, p))
+      return true
+    } catch (e) {
+      report((e as Error).message)
+      return false
+    }
+  }
+  if (!data || !user) return <div className="empty">{error || 'Opening market workspace…'}</div>
+  const navigate = (n: number) => {
+    report('')
+    go(n)
+    window.scrollTo(0, 0)
+  }
+  const props = { data, user, symbol, pick, act, report }
+  const signed = user.name && user.name !== 'Guest'
+  return (
+    <>
+      <header>
+        <div className="shell top">
+          <button className="brand" onClick={() => navigate(0)}>
+            <svg width="32" height="32" viewBox="0 0 32 32">
+              <rect width="32" height="32" fill="#355af2" rx="10" />
+              <path d="M6 23L11 10H15.5L10.5 23Z" fill="#bed9ff" />
+              <path d="M12.5 23L19 6.5H23.5L17 23Z" fill="white" />
+              <path d="M19 23L22.5 14H27L23.5 23Z" fill="#89f3e4" />
+            </svg>
+            <span>
+              Parallel<em>Trade</em>
+            </span>
+          </button>
+          <nav>
+            {pages.map((x, i) => (
+              <button key={i} aria-current={i === page ? 'page' : undefined} onClick={() => navigate(i)}>
+                {[<BarChart3 />, <FlaskConical />, <Wallet />, <Database />][i]}
+                {x}
+              </button>
+            ))}
+          </nav>
+          <div className="inline right">
+            <a href="/lab" className="lab">
+              Execution lab <ExternalLink />
+            </a>
+            <button
+              className="outline login"
+              onClick={() => {
+                report('')
+                select('Sign in')
+                open(true)
+              }}
+            >
+              <CircleUserRound />
+              {signed ? user.name : 'Sign in'}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="shell">
+        <div className="row heading">
+          <div>
+            <h1>{['Market overview', 'Strategy backtest', 'Paper trading', 'Market data'][page]}</h1>
+            <small>
+              <CalendarDays />
+              {
+                [
+                  'NSE · Closing snapshot · ' + fmt(data.end),
+                  'Daily candles · ' + fmt(data.start) + ' – ' + fmt(data.end),
+                  'Simulated orders only · INR',
+                  'Sources, validation and coverage',
+                ][page]
+              }
+            </small>
+          </div>
+          {page === 0 && (
+            <button className="primary" onClick={() => navigate(1)}>
+              <Play fill="currentColor" />
+              New backtest
+            </button>
+          )}
+        </div>
+        {error && !modal && (
+          <div role="alert" className="row notice">
+            {error}
+            <button onClick={() => report('')}>
+              <X />
+            </button>
+          </div>
+        )}
+        {page === 0 ? (
+          <Markets {...props} trade={() => navigate(2)} />
+        ) : page === 1 ? (
+          <Test {...props} />
+        ) : page === 2 ? (
+          <Paper {...props} />
+        ) : (
+          <Sources data={data} />
+        )}
+        <footer className="row wrap">
+          <span>ParallelTrade · Research & paper trading</span>
+          {document.querySelector('meta[name=project-download]') && (
+            <a href="/download">Download project</a>
+          )}
+          <button onClick={() => navigate(3)}>NSE Indices · Upstox · Data sources</button>
+        </footer>
+      </main>
+      {modal && (
+        <dialog
+          ref={dialog}
+          onCancel={() => {
+            report('')
+            open(false)
+          }}
+        >
+          <div className="row">
+            <h2>
+              <CircleUserRound />
+              {signed ? user.name : 'Your workspace'}
+            </h2>
+            <button
+              aria-label="Close"
+              className="icon"
+              onClick={() => {
+                report('')
+                open(false)
+              }}
+            >
+              <X />
+            </button>
+          </div>
+          {signed ? (
+            <>
+              <p>Watchlists, alerts, saved setups and paper books are stored in your account.</p>
+              <button
+                className="primary wide"
+                onClick={async () => {
+                  if (await act('logout')) {
+                    open(false)
+                    navigate(0)
+                  }
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <p>
+                Save your research on this server. Guest changes stay separate and expire in seven days.
+              </p>
+              <Seg items={['Sign in', 'Create account']} current={method} set={select} />
+              <form
+                className="settings"
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const f = new FormData(e.currentTarget)
+                  if (
+                    await act(method === 'Sign in' ? 'login' : 'register', {
+                      name: f.get('name'),
+                      password: f.get('password'),
+                    })
+                  ) {
+                    open(false)
+                    navigate(0)
+                  }
+                }}
+              >
+                <label>
+                  Username
+                  <input
+                    name="name"
+                    required
+                    autoComplete="username"
+                    minLength={3}
+                    maxLength={32}
+                    pattern="[A-Za-z0-9_]+"
+                  />
+                </label>
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    type="password"
+                    required
+                    minLength={10}
+                    maxLength={128}
+                    autoComplete={method === 'Sign in' ? 'current-password' : 'new-password'}
+                    placeholder="10 or more characters"
+                  />
+                </label>
+                <button className="primary wide">{method}</button>
+              </form>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="notice">
+              {error}
+            </p>
+          )}
+        </dialog>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

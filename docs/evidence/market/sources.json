@@ -1,0 +1,414 @@
+{
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE002A01018/days/1/2026-12-24/2021-12-01": {
+    "sha256": "7f08ef983f83a55b3003a00f43cc42613868b491dbc92c309e35de140715ec2e",
+    "retrieved": "2026-12-25T13:16:52.668870+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE002A01018/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "4766b099c601a55079bc07e7b3c9aee1e5ff5f157ad01ef6c67fdbc73694b7ba",
+    "retrieved": "2026-12-25T13:16:52.986580+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE009A01021/days/1/2026-12-24/2021-12-01": {
+    "sha256": "b78ed874bd90eeb801af95ebafcf0876e8b39071b98523529a0a14469bc82329",
+    "retrieved": "2026-12-25T13:16:45.105539+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE009A01021/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "7c5564db544bb58b9192e456a55edc76068060d780d22d8cd370190a237b5f7f",
+    "retrieved": "2026-12-25T13:16:46.805530+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE018A01030/days/1/2026-12-24/2021-12-01": {
+    "sha256": "aa157d5fa7f73b25f8bf929847f67e232f84b258b71f2d4d119e29c54e09d4af",
+    "retrieved": "2026-12-25T13:16:49.361516+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE018A01030/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "11ae9f664b376b8e09d1c5715ecbcd2965976231f3dbddf4a26bd5b6d716520d",
+    "retrieved": "2026-12-25T13:16:50.061237+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE019A01038/days/1/2026-12-24/2021-12-01": {
+    "sha256": "d204e225ace35145be0df3cc21cfc62df5adda44d2bb48fa9664eb200a60dedd",
+    "retrieved": "2026-12-25T13:16:46.579796+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE019A01038/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "0c284f754f8c35c8c05d3495b698dbead3a425df6ef53db3b957ce3df8f857d3",
+    "retrieved": "2026-12-25T13:16:48.634758+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE021A01026/days/1/2026-12-24/2021-12-01": {
+    "sha256": "d9e078941fb7c6382da62d240c542c98c35b280e43c28d37eabf7b242482e264",
+    "retrieved": "2026-12-25T13:16:31.728806+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE021A01026/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "b64b9abdfc165945c7bb4a0e2f47d0144962ec8c80f11a2df8b8d3aea8ffb873",
+    "retrieved": "2026-12-25T13:16:32.064358+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE027H01010/days/1/2026-12-24/2021-12-01": {
+    "sha256": "3daeff041886a65d6e5b98b0cc741fc709643784e48ec26a0ba4a6dcd95a6b08",
+    "retrieved": "2026-12-25T13:16:50.325580+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE027H01010/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "5cc452cbb9851cd3a7d67aaad0457ca2ebc42b7f8ef5a0aa7cf52fa9b0aa400f",
+    "retrieved": "2026-12-25T13:16:51.009656+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE030A01027/days/1/2026-12-24/2021-12-01": {
+    "sha256": "f7f156172e99300eb6f605a3c5892c19db04d804ac635314bace86311c578e1d",
+    "retrieved": "2026-12-25T13:16:42.575286+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE030A01027/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "9972c39e87858e0bc241b2964a8622d0ec62a9c9a5e2c715915ec809a0abaefe",
+    "retrieved": "2026-12-25T13:16:44.350140+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE038A01020/days/1/2026-12-24/2021-12-01": {
+    "sha256": "bbbf2b2ee87a6e9055005be6d54fc58fe1dc5fbe5c5b9b6b8ae3162d72765083",
+    "retrieved": "2026-12-25T13:16:41.433558+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE038A01020/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "75954715ed7be2f8392f83ace1a756529356ea608a1498cf8b4f291c8621ab38",
+    "retrieved": "2026-12-25T13:16:43.098973+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE040A01034/days/1/2026-12-24/2021-12-01": {
+    "sha256": "5e554ec03aaea4effd7ff65aa9297e0a15d10003e7b94ed733f82eed2afead05",
+    "retrieved": "2026-12-25T13:16:39.605889+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE040A01034/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "568ad78324e811a439d9cb5b42c4337bb1b6e70ad6cd8f696095a73a0e8456c7",
+    "retrieved": "2026-12-25T13:16:40.932195+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE044A01036/days/1/2026-12-24/2021-12-01": {
+    "sha256": "7b41e562675380c7adab8d545b9ae1c4a633c2a3105d47338429596b2feeac26",
+    "retrieved": "2026-12-25T13:16:53.574331+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE044A01036/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "c2b925c2b6ba61654c7c484b2a2c05a79493e811d65a8804e9d4e9fcafdd2343",
+    "retrieved": "2026-12-25T13:16:53.840840+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE047A01021/days/1/2026-12-24/2021-12-01": {
+    "sha256": "497366dc38414ec21b393dee8c027feedca244e584bc217b35db8758d64a5e87",
+    "retrieved": "2026-12-25T13:16:38.357982+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE047A01021/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "0e43382adb788030f4d22fde79643c4c0f23fb5cd5dd0a0a2e505c0ceb12c57f",
+    "retrieved": "2026-12-25T13:16:39.292140+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE059A01026/days/1/2026-12-24/2021-12-01": {
+    "sha256": "15f94278e01c09bea9b2113900f07c94e95e2437fe32ed752f798dc9b8e90a4a",
+    "retrieved": "2026-12-25T13:16:34.997596+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE059A01026/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "7513b59f106c4735fc49c726997ceb394d166bcb5ceff2ac80223e66ee3a6479",
+    "retrieved": "2026-12-25T13:16:36.293589+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE062A01020/days/1/2026-12-24/2021-12-01": {
+    "sha256": "2f5f3fdc4f0a8cba9904afa6b44e50c94103da429094611da6f5cf6fe8b042eb",
+    "retrieved": "2026-12-25T13:16:53.312864+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE062A01020/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "bd7652dffb1e640a7bfa5d717602a753d33cdf0829c00a162ce7717556ec5a01",
+    "retrieved": "2026-12-25T13:16:53.747361+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE066A01021/days/1/2026-12-24/2021-12-01": {
+    "sha256": "0ee6df59f7481ac4e40225f36f16e5e492d8bc750077f57ddbbb4a3f5aab7d4f",
+    "retrieved": "2026-12-25T13:16:37.477868+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE066A01021/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "dd9653b3e6f089e92ce2ef816939ca31e949609b4556f3d0b8742ea0867238c4",
+    "retrieved": "2026-12-25T13:16:38.202287+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE081A01020/days/1/2026-12-24/2021-12-01": {
+    "sha256": "c3d09fbfff229d26aa4c283adea461a3deef41a6939839224fcc43318539859a",
+    "retrieved": "2026-12-25T13:16:54.404975+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE081A01020/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "2137bf82755f19ac72275343e8cba0496b534d0507daa97acd2c7074ce8bc8c0",
+    "retrieved": "2026-12-25T13:16:54.699914+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE089A01031/days/1/2026-12-24/2021-12-01": {
+    "sha256": "b2533eca913ab8182d9c0b6904cd458103750b396f1048cf149cee8f55757e88",
+    "retrieved": "2026-12-25T13:16:36.759547+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE089A01031/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "dd34d1ee0deca296f27e9e85de99d7b9a934a41853751ee112615d64a5f58ed2",
+    "retrieved": "2026-12-25T13:16:37.640568+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE090A01021/days/1/2026-12-24/2021-12-01": {
+    "sha256": "4ddbbbe02b1bdb25869f1bcd31957946a902bd0c7d4343b30537da26642986f4",
+    "retrieved": "2026-12-25T13:16:43.733547+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE090A01021/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "31c4834d696ae27a36cd787cf7772ec2a48e6abe22ef9762015d51e62bd8492f",
+    "retrieved": "2026-12-25T13:16:44.774471+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE101A01026/days/1/2026-12-24/2021-12-01": {
+    "sha256": "4dc870dbb77a7f4f37371a5750d137107bdec1390e38be187a6b656323835568",
+    "retrieved": "2026-12-25T13:16:49.876095+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE101A01026/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "ce3b1a61ae1564759dc37a0048a274f397c62524084a14ea0cd14c724bed248d",
+    "retrieved": "2026-12-25T13:16:50.075450+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE118H01025/days/1/2026-12-24/2021-12-01": {
+    "sha256": "7bb885d97571ed2c305deb6bd0081ec06b8f1939e21cb239a5f19fb1b084b218",
+    "retrieved": "2026-12-25T13:16:31.773615+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE118H01025/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "0886bfedd6e0e48f2a1d4962ec1842797a1ced07d199745d5fc407b00a4dfaa3",
+    "retrieved": "2026-12-25T13:16:32.219818+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE123W01016/days/1/2026-12-24/2021-12-01": {
+    "sha256": "84f73c771436b3d0ad6c6281e47a35daeccf542327858b5b462459670f7271e6",
+    "retrieved": "2026-12-25T13:16:52.793400+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE123W01016/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "a508921dd7b19065aadc978f4610bb55a34affc0e70796c1d946591f21b6719a",
+    "retrieved": "2026-12-25T13:16:53.057723+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE154A01025/days/1/2026-12-24/2021-12-01": {
+    "sha256": "96408755357f3f254b323c0e4b396a71fd58c23b08bf1e5f14dce07d52815890",
+    "retrieved": "2026-12-25T13:16:44.533091+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE154A01025/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "2a7fd4b6c976cf637649313ec28f4536d34388cf208116b7f17bbb6ad9a0dabb",
+    "retrieved": "2026-12-25T13:16:45.256743+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE155A01022/days/1/2026-12-24/2021-12-01": {
+    "sha256": "be4c9da3cc353bbd5cc2dea06f003e5f1e45edbfd9dbeea51aea48fb8136c987",
+    "retrieved": "2026-12-25T13:16:54.206476+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE155A01022/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "f1fe9d8e29767d88305a06e3f879a36cce2387cfa40632622e49c45e15e9f60d",
+    "retrieved": "2026-12-25T13:16:54.445486+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE192A01025/days/1/2026-12-24/2021-12-01": {
+    "sha256": "2dcfc6aa7b8034003259756ec5e4053a112662a6ce9e48ba74dded2be61973e4",
+    "retrieved": "2026-12-25T13:16:53.958637+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE192A01025/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "c7f96a4f39af2b747bfd47cdc56e062c3f4a4a580de1dd75aabb9d1153a4331d",
+    "retrieved": "2026-12-25T13:16:54.348195+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE213A01029/days/1/2026-12-24/2021-12-01": {
+    "sha256": "68b32f689d5f6efc1dfb10dc5bbf2b153c29a4a3fcbb96fd2368ff9674bbece5",
+    "retrieved": "2026-12-25T13:16:51.921483+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE213A01029/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "f7e8b15c032b84cecd201f2f251840d42ed3bdfe5f1331d169b44950b617b4db",
+    "retrieved": "2026-12-25T13:16:52.668870+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE237A01036/days/1/2026-12-24/2021-12-01": {
+    "sha256": "536d8c86fb7aad9ac4894d1c2eda88ff3e81cfa226a57a7d1976387fc127ef6b",
+    "retrieved": "2026-12-25T13:16:49.026537+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE237A01036/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "b95aa2f08b16971caff94aed5c85699b395a1792cfc901fa465650fedf3e670d",
+    "retrieved": "2026-12-25T13:16:50.008815+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE238A01034/days/1/2026-12-24/2021-12-01": {
+    "sha256": "475d301c7f1d892fa71b42fd53076fb4c9d377bfc2f0446d65d5393b0c23fa86",
+    "retrieved": "2026-12-25T13:16:31.728806+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE238A01034/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "88afe08238de67319ae8b384ba02ad299066bf10bed5fe72e639135b5164cb4f",
+    "retrieved": "2026-12-25T13:16:32.205499+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE239A01024/days/1/2026-12-24/2021-12-01": {
+    "sha256": "bda3ecef6e0016b2ba1dff8f829259357cfd3c3aafa1b15896ce35a2db96bebb",
+    "retrieved": "2026-12-25T13:16:51.090121+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE239A01024/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "7eab57f660c63a046a064897ae688fd28d06bf7297d8964f66c4003bda2de9bf",
+    "retrieved": "2026-12-25T13:16:51.981596+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE263A01024/days/1/2026-12-24/2021-12-01": {
+    "sha256": "ecc8a17b4484b2c42a814efab8f3d8fca307f4f821c60601e8da196f16eb8270",
+    "retrieved": "2026-12-25T13:16:34.560617+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE263A01024/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "9f6c979add3910d9e36cb18349b0e0885bd587dc2764928238128499fa934618",
+    "retrieved": "2026-12-25T13:16:35.100874+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE280A01028/days/1/2026-12-24/2021-12-01": {
+    "sha256": "382a050608f8cd47c4801cbe993e5d8281e67f3fa3cd61e1c22811ff8c8c3c04",
+    "retrieved": "2026-12-25T13:16:54.883356+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE280A01028/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "f2dbc554eaeca7eb9972e3fd877f44dfb5b147ad1e5f367a3e4f2b71663f6bdb",
+    "retrieved": "2026-12-25T13:16:55.190741+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE296A01032/days/1/2026-12-24/2021-12-01": {
+    "sha256": "d7dad8985fa79ab7795101f73efe54747b8c921b6776b3f2aab5dae81d2ecb65",
+    "retrieved": "2026-12-25T13:16:33.309028+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE296A01032/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "294c2322901d3947a8f7b37d8585c7f4b4ae755b42735246e940117a44c34766",
+    "retrieved": "2026-12-25T13:16:34.220376+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE397D01024/days/1/2026-12-24/2021-12-01": {
+    "sha256": "1de1ee18f480a9155e4f9356b626bcafbed98004e3d45dc57592b0c927999d09",
+    "retrieved": "2026-12-25T13:16:34.865597+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE397D01024/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "09c0e98a0c139d15045aedefbee6825fdf9f47544c85bb643d5c2085fa924ca1",
+    "retrieved": "2026-12-25T13:16:35.892647+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE423A01024/days/1/2026-12-24/2021-12-01": {
+    "sha256": "eccf4f74831d42ad92b98d925a633c6d421620520ef7f0a144b08d56b220f5ba",
+    "retrieved": "2026-12-25T13:16:30.481621+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE423A01024/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "7473e8a5b1548b9451ccc06ef5b02838bd44d02cbb2a568ca581750d30017084",
+    "retrieved": "2026-12-25T13:16:31.173617+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE437A01024/days/1/2026-12-24/2021-12-01": {
+    "sha256": "3aa6f7828666c262a3325eec7fa2498f214a3f5438c17322cc8fb1d4aa233ff7",
+    "retrieved": "2026-12-25T13:16:30.545735+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE437A01024/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "8b369fda9f088bfd5726e0c62f25afbf95d55334bffa6efc066c01d2a3e2eaa4",
+    "retrieved": "2026-12-25T13:16:31.265617+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE467B01029/days/1/2026-12-24/2021-12-01": {
+    "sha256": "86a821ca08472b61546ac7849f9aa79b7e3382ce2c4d1144adad6a901a017f8a",
+    "retrieved": "2026-12-25T13:16:53.785260+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE467B01029/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "76539fdc83cf4e15c65d49a96d0cfd8012b228ac3f6b8efa9cb9aeb428fb4402",
+    "retrieved": "2026-12-25T13:16:54.143424+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE481G01011/days/1/2026-12-24/2021-12-01": {
+    "sha256": "15c28313b3688dd33715e16f86229c2ff973f7f5ad6c614b348564c62e1db7e6",
+    "retrieved": "2026-12-25T13:16:55.297142+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE481G01011/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "57a536a4178ece256f492f04e81eaad70f9ec139b9be68ae97a0ffb274e6946f",
+    "retrieved": "2026-12-25T13:16:55.509877+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE522F01014/days/1/2026-12-24/2021-12-01": {
+    "sha256": "fc493f42e48343f0376fbead0d6885725cfb1a1adbb1f2eadc8ff84841cb90a7",
+    "retrieved": "2026-12-25T13:16:36.495071+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE522F01014/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "3c17bd92b5af31c48c8a09d862a9a568c43abda1bfa10fa04586d31441c12cfd",
+    "retrieved": "2026-12-25T13:16:37.376814+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE585B01010/days/1/2026-12-24/2021-12-01": {
+    "sha256": "86be9bc38fd0bf218189e245928160effc3381f2463731801d2a0cc1f7d06837",
+    "retrieved": "2026-12-25T13:16:50.162057+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE585B01010/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "360a855ba59fd60c941be1ab38b5eb42454ef0fe9b8b52dbaad51f2d556383b1",
+    "retrieved": "2026-12-25T13:16:50.469082+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE646L01027/days/1/2026-12-24/2021-12-01": {
+    "sha256": "da4aa4116d8d59c038f42da50451237d0c126db3e73e0266ab8fbfb841c501f0",
+    "retrieved": "2026-12-25T13:16:45.817535+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE646L01027/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "3c2f9f0732df60a600d7877136bb1473218e1cfaaa204441abcc3580a9ef4878",
+    "retrieved": "2026-12-25T13:16:47.355490+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE669C01036/days/1/2026-12-24/2021-12-01": {
+    "sha256": "d94e769990fd508f1f31b700120febc098cd9c66a40c63fb322a14fed6b01da3",
+    "retrieved": "2026-12-25T13:16:54.625485+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE669C01036/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "48b2629497d90f5dbff11e9580e1d08c96c08580d21ea45d996d9abe6214d11b",
+    "retrieved": "2026-12-25T13:16:55.053482+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE721A01047/days/1/2026-12-24/2021-12-01": {
+    "sha256": "c69083daf3f04647910348a8654ca44077f841a19dc6552638fa349c42e0ca80",
+    "retrieved": "2026-12-25T13:16:53.023204+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE721A01047/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "1cad69790e6f639a82e74765db4e1138bb5be65d16c983b8c002cd85b4f0f4ce",
+    "retrieved": "2026-12-25T13:16:53.589492+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE733E01010/days/1/2026-12-24/2021-12-01": {
+    "sha256": "9dec7ef68428a145474b0a6f444a16dd8ebf2298d615da534734645ad4938894",
+    "retrieved": "2026-12-25T13:16:50.347648+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE733E01010/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "df03df060af4dc4327b36c79e2d1d377101ca20cbef65041f5017b772a26b6f7",
+    "retrieved": "2026-12-25T13:16:51.020243+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE742F01042/days/1/2026-12-24/2021-12-01": {
+    "sha256": "4621a1b330ea1277507d5cc9721ef63e76afa55f7383731473bb866c7e7e5f79",
+    "retrieved": "2026-12-25T13:16:30.372935+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE742F01042/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "d2360f5e47df5d18cf7af66f39c367772649b5de5faa550fcd270f181ddd969d",
+    "retrieved": "2026-12-25T13:16:31.149617+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE752E01010/days/1/2026-12-24/2021-12-01": {
+    "sha256": "fa0b476ed704a26c03b6eab4e211d06918743b6fabcbf5a69abad884ebc90a69",
+    "retrieved": "2026-12-25T13:16:51.909283+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE752E01010/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "d0b39b77132b89f81a8553a6c926d287f2e777f5e66b167f7bf5543d59b0f483",
+    "retrieved": "2026-12-25T13:16:52.371429+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE758E01017/days/1/2026-12-24/2021-12-01": {
+    "sha256": "6d4a907716468e12962563dd44b4178001c201f20a7a839fa9ad9c15de5e4f0f",
+    "retrieved": "2026-12-25T13:16:48.301559+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE758E01017/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "3afb50971b09d4779466ac00a2bf3922b998dbcbb5c3193327c6220c1c5c1a49",
+    "retrieved": "2026-12-25T13:16:49.079337+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE758T01015/days/1/2026-12-24/2021-12-01": {
+    "sha256": "1a86f0fa01808f6acd2e51d224f99edecae2d49752cb9eace91f02f27e39fe4a",
+    "retrieved": "2026-12-25T13:16:37.992998+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE758T01015/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "22d61d1d6ee262bd9261e74f6fbc5972d95e4ad28edf6a2614e8db00ee2e0b0b",
+    "retrieved": "2026-12-25T13:16:38.680613+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE795G01014/days/1/2026-12-24/2021-12-01": {
+    "sha256": "3f591e651a911f83247eb540672d64ce6c5a42df8f584a3f71a19efb1d48a043",
+    "retrieved": "2026-12-25T13:16:40.463830+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE795G01014/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "a2fd03689047a5fa1e9b70dba90e696ff5b3b4f706dbb50560948513ca799242",
+    "retrieved": "2026-12-25T13:16:42.253555+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE849A01020/days/1/2026-12-24/2021-12-01": {
+    "sha256": "eca866b7fb2171d6d976b4e4b790995d9dd549b04af9e2b718f8350e6b9d1466",
+    "retrieved": "2026-12-25T13:16:55.122187+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE849A01020/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "5b4dee73c76e22426b591a38306eb83ed759adcfb361134fec2a74c5d1e071eb",
+    "retrieved": "2026-12-25T13:16:55.357007+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE860A01027/days/1/2026-12-24/2021-12-01": {
+    "sha256": "c9ad860e5edb93a46130296837ae8c7e5372d523fffdac1cb1bdca9944587693",
+    "retrieved": "2026-12-25T13:16:38.970455+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE860A01027/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "b8913815d57f0f2b8f3683d7d8abadcb62d53c7769c11da9fb8e30232bc295ae",
+    "retrieved": "2026-12-25T13:16:39.965568+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE917I01010/days/1/2026-12-24/2021-12-01": {
+    "sha256": "c87bb20a4c3c9058d1aaf7d29e09c95e13a5a5e3db0f489799f27d657b32d5ba",
+    "retrieved": "2026-12-25T13:16:33.041589+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE917I01010/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "cfaf82aba3a533853d03608e19b1ff78462b841dbe9f7215cac5aede257cc99a",
+    "retrieved": "2026-12-25T13:16:33.557993+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE918I01026/days/1/2026-12-24/2021-12-01": {
+    "sha256": "6c8ef21fd89f7df7879571603e2b91dea75537153ec84f1e29862326b546cd2f",
+    "retrieved": "2026-12-25T13:16:33.441605+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_EQ%7CINE918I01026/minutes/1/2026-12-24/2026-12-24": {
+    "sha256": "b87c5b7d3193ab0b9000729066181ff90d54b89970f1eb4f5b17c2ef85d9d4f8",
+    "retrieved": "2026-12-25T13:16:34.364542+05:30"
+  },
+  "https://api.upstox.com/v3/historical-candle/NSE_INDEX%7CNifty%2050/days/1/2026-12-24/2021-12-01": {
+    "sha256": "55f4c9054c1fabd0c251e67fd86ca6c5b734b0e33997b97f6a29bdd273088a04",
+    "retrieved": "2026-12-25T13:16:55.416132+05:30"
+  },
+  "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_24122026.csv": {
+    "sha256": "546d9bb483d1becbe11cd78749f80841a42966f80fcd6552d4157c6287d790de",
+    "retrieved": "2026-12-25T13:17:05.218982+05:30"
+  },
+  "https://www.niftyindices.com/IndexConstituent/ind_nifty50list.csv": {
+    "sha256": "f5ba4027d935ae72879d5c24bbebf0e8439ec8ed504ffdf4175fde69206244b3",
+    "retrieved": "2026-12-25T13:16:29.841876+05:30"
+  }
+}

@@ -59,6 +59,21 @@ async function decode(blob: Blob, file: string, mode: string, trace: boolean): P
     count: runs.filter((r) => r.rank).length,
   }
 }
+export async function replayMarket() {
+  if (!engine) throw Error('Open the connected dashboard to replay NSE bars.')
+  const source = await fetch('/market.csv')
+  if (!source.ok) throw Error('Could not load the NSE session.')
+  const settings = new URLSearchParams({
+    strategy:'breakout',mode:'precompute',workers:'2',capacity:'4096',cash:'10000000',
+    all:'0',trace:'0',steal:'0',
+  })
+  const response = await fetch('/api/simulate?'+settings, {
+    method:'POST', headers:{'Content-Type':'text/csv','X-ParallelTrade':engine},body:await source.blob(),
+  })
+  if (!response.ok) throw Error((await response.json()).error || 'NSE replay failed.')
+  return decode(await response.blob(),'NSE · market.csv','precompute',false)
+}
+
 export function Simulation({ close, done }: { close: () => void; done: (b: Batch) => void }) {
   const dialog = useRef<HTMLDialogElement>(null),
     fileInput = useRef<HTMLInputElement>(null)
@@ -214,14 +229,14 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                   value=""
                   onChange={async (e) => {
                     const name = e.target.value
-                    if (name === 'breakout-day.csv') {
+                    if (name === 'breakout-day.csv' || name === 'market.csv') {
                       setLoading(true)
                       setError('')
                       choose(null)
                       const request = new AbortController()
                       controller.current = request
                       try {
-                        const response = await fetch('/breakout-day.csv', {signal: request.signal})
+                        const response = await fetch('/'+name, {signal: request.signal})
                         if (!response.ok) throw Error()
                         accept(new File([await response.blob()], name))
                         setMode('precompute')
@@ -242,6 +257,7 @@ export function Simulation({ close, done }: { close: () => void; done: (b: Batch
                   }}
                 >
                   <option value="">Use a sample</option>
+                  {document.querySelector('meta[name=real-session]') && <option value="market.csv">NSE · real session</option>}
                   {Object.entries(presets).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}

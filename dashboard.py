@@ -14,6 +14,9 @@ import tempfile
 import threading
 from urllib.parse import urlsplit, parse_qs
 import zipfile
+from market.collect import DATA, collect
+from market.service import dispatch
+from market.research import snapshot, minute_csv
 
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build"
@@ -170,6 +173,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
+        self.send_header('X-Frame-Options','DENY')
+        if getattr(self,'market_cookie',None) and code==200:
+            self.send_header('Set-Cookie',self.market_cookie)
         self.end_headers()
         self.wfile.write(data)
 
@@ -193,9 +199,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ("/","/viewer.html","/index.html"):
+        if path in ("/","/index.html") and (DATA/'snapshot.json').exists():
+            data=(ROOT/'viewer/market.html').read_bytes()
+            if self.server.transfer:
+                data=data.replace(b'<head>',b'<head><meta name="project-download">',1)
+            return self.send(200,data,"text/html; charset=utf-8")
+        if path=='/market.csv' and (DATA/'snapshot.json').exists():
+            return self.send(200,minute_csv(),"text/csv")
+        if path=='/sources.json' and (DATA/'snapshot.json').exists():
+            return self.send(200,json.dumps(snapshot()['sources'],indent=2).encode(),"application/json")
+        if path in ("/","/lab","/viewer.html","/index.html"):
+
             data = (ROOT/"viewer/index.html").read_bytes()
             data = data.replace(b"<head>",f'<head><meta name="engine" content="{TOKEN}">'.encode(),1)
+            if (DATA/'snapshot.json').exists() and path=='/lab':
+                data=data.replace(b'<head>',b'<head><meta name="real-session">',1)
             if self.server.transfer:
                 data=data.replace(b"<head>",b'<head><meta name="project-download">',1)
             return self.send(200,data,"text/html; charset=utf-8")
@@ -211,6 +229,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlsplit(self.path)
+        if url.path.startswith('/api/market/'):
+            if (self.headers.get('X-PT')!='research' or self.headers.get_content_type()!='application/json'
+                    or self.headers.get('Sec-Fetch-Site','same-origin')!='same-origin'):
+                return self.fail(403,'Use this dashboard to submit a request.')
+            size=self.headers.get('Content-Length','')
+            if not re.fullmatch('[0-9]{1,5}',size) or not 0<int(size)<=8192:
+                return self.fail(413,'Request too large.')
+            try:
+                body=json.loads(self.rfile.read(int(size)))
+                if not isinstance(body,dict):
+                    raise TypeError()
+                value=dispatch(self,url.path.split('/')[-1],body)
+                return self.send(200,json.dumps(value,allow_nan=False).encode(),'application/json')
+            except (TypeError,KeyError,IndexError,AttributeError,RecursionError,OverflowError):
+                return self.fail(422,'Check the request settings.')
+            except ValueError as e:
+                return self.fail(422,str(e)[:200])
+            except (OSError,subprocess.TimeoutExpired):
+                return self.fail(503,'Market files or engine unavailable. Check your installation.')
         if url.path != "/api/simulate":
             return self.fail(404,"Unknown simulation endpoint.")
         if (self.headers.get("X-ParallelTrade")!=TOKEN or
@@ -250,11 +287,14 @@ def main():
     if not args.no_build:
         try:
             subprocess.run(["cmake","-S",ROOT,"-B",BUILD,"-DCMAKE_BUILD_TYPE=Release"],check=True)
-            subprocess.run(["cmake","--build",BUILD,"--config","Release","--target","paralleltrade",
+            subprocess.run(["cmake","--build",BUILD,"--config","Release","--target","paralleltrade","research",
                             "--parallel","4"],check=True)
         except (OSError,subprocess.CalledProcessError):
             raise SystemExit("Build failed. Check CMake and your C++20 compiler. See README.md.")
     executable()
+    if not (DATA/'snapshot.json').exists():
+        print('Downloading the NIFTY 50 snapshot. This can take several minutes.',flush=True)
+        collect('2021-12-01','2026-12-24','2026-12-24')
     with ThreadingHTTPServer((args.host,args.port),Handler) as server:
         server.transfer=args.transfer
         print(f"ParallelTrade is ready at http://{args.host}:{server.server_port}/",flush=True)
