@@ -4,6 +4,7 @@ import io
 from pathlib import Path
 import shutil
 import sys
+import tempfile
 from threading import Thread
 import zipfile
 from urllib.request import Request, urlopen
@@ -129,7 +130,8 @@ def run(url, capture=False):
 
 
 if __name__=="__main__":
-    with dashboard.ThreadingHTTPServer(('127.0.0.1',0),dashboard.Handler) as server:
+    with tempfile.TemporaryDirectory() as tmp, dashboard.ThreadingHTTPServer(('127.0.0.1',0),dashboard.Handler) as server:
+        dashboard.service.DATA=Path(tmp)
         server.transfer=None
         Thread(target=server.serve_forever,daemon=True).start()
         url=f'http://127.0.0.1:{server.server_port}/'

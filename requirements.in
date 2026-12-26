@@ -1,0 +1,5 @@
+cryptography>=46
+gunicorn>=23
+prometheus-client>=0.22
+psycopg[binary]>=3.2
+pyotp>=2.9

@@ -66,17 +66,32 @@ def ui(page, url):
         expect(page.locator(css)).to_contain_text(text, timeout=25000)
 
     page.goto(url)
+    click("Use dark theme")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    click("Use light theme")
+    click("Continue as guest")
     expect(page.locator("#universe tbody tr")).to_have_count(50)
     click("1D")
     click("Toggle candles")
     expect(page.locator(".chart svg g")).to_have_count(375)
+    click("SMA 20")
+    click("Zoom in")
+    click("Earlier bars")
+    click("Expand chart")
+    expect(page.get_by_role("dialog")).to_be_visible()
+    click("Reset zoom")
+    page.keyboard.press("Escape")
+    expect(page.locator(".chart svg g")).to_have_count(375)
     click("Sign in")
-    page.locator("dialog .seg button").nth(1).click()
+    click("Create account")
 
     def credentials():
         page.get_by_label("Username").fill("testing")
-        page.get_by_label("Password").fill("local-test-only-784")
-        page.locator("dialog form button").click()
+        page.get_by_label("Password", exact=True).fill("local-test-only-784")
+        if page.locator("#confirm").count():
+            page.locator("#confirm").fill("local-test-only-784")
+        page.locator("form button.primary").click()
         has(".login", "testing")
 
     credentials()
@@ -108,11 +123,10 @@ def ui(page, url):
     has("tbody", "Sell")
     click("Sell with paper cash")
     has("[role=alert]", "Cannot sell")
-    click("testing")
+    click("Account")
     click("Sign out")
-    has(".login", "Sign in")
+    has("h1", "Welcome back")
     expect(page.locator(".alerts")).to_have_count(0)
-    click("Sign in")
     credentials()
     has(".alerts", "Hit at close")
     click("Paper trading")
@@ -146,5 +160,53 @@ if __name__ == "__main__":
         with sync_playwright() as p:
             browser = p.chromium.launch(executable_path=shutil.which("chromium"))
             ui(browser.new_page(), f"http://127.0.0.1:{server.server_port}/")
+            from market import access
+            from contextlib import closing
+
+            with closing(service.connect()) as db, db:
+                code = access.invite_owner(db)
+            operator = browser.new_page(viewport={"width": 1280, "height": 870})
+            operator.goto(f"http://127.0.0.1:{server.server_port}/#owner=" + code)
+            operator.locator("#username").fill("operator")
+            for selector in ["#password", "#confirm"]:
+                operator.locator(selector).fill("temporary-test-12")
+            operator.get_by_role("button", name="Activate admin access").click()
+            operator.get_by_role("button", name="Admin", exact=True).click()
+            expect(operator.locator(".admin-area tbody tr")).to_have_count(2)
+            # A used invitation must fall back to regular access before any form is submitted.
+            visitor = browser.new_page()
+            base = f"http://127.0.0.1:{server.server_port}/"
+            visitor.goto(base + "#owner=" + code)
+            expect(visitor.get_by_role("heading", name="Welcome back")).to_be_visible()
+            expect(visitor).to_have_url(base)
+            expect(visitor.locator(".badge-owner")).to_have_count(0)
+            with visitor.expect_request("**/api/market/guest") as request:
+                visitor.get_by_role("button", name="Continue as guest").click()
+            assert request.value.post_data_json == {}
+            expect(visitor.locator("h1")).to_have_text("Market overview")
+            expect(visitor.get_by_role("button", name="Admin", exact=True)).to_have_count(0)
+            visitor.goto(base + "#owner=" + code)
+            expect(visitor).to_have_url(base)
+            expect(visitor.locator("h1")).to_have_text("Market overview")
+            visitor.close()
+            print("Used invitation, guest entry and guest reload passed")
+            operator.get_by_role("button", name="Suspend", exact=True).click()
+            operator.get_by_role("button", name="Confirm", exact=True).click()
+            expect(operator.get_by_role("button", name="Restore")).to_be_visible()
+            operator.get_by_role("switch").click()
+            operator.get_by_role("button", name="Confirm", exact=True).click()
+            expect(operator.get_by_role("switch")).to_have_attribute("aria-checked", "false")
+            operator.set_viewport_size({"width": 390, "height": 844})
+            assert operator.locator("body").evaluate("el => el.scrollWidth<=390")
+            operator.get_by_label("Workspace menu").click()
+            operator.get_by_role("button", name="Account", exact=True).click()
+            for selector in ["#password", "#confirm"]:
+                operator.locator(selector).fill("temporary-test-new")
+            operator.locator("#current").fill("temporary-test-12")
+            operator.get_by_role("button", name="Update password").click()
+            expect(operator.get_by_role("status")).to_have_text("Password changed.")
+            print(
+                "Admin invitation, member controls, mobile account settings and password rotation passed"
+            )
             browser.close()
         server.shutdown()

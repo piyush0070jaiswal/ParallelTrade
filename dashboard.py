@@ -15,6 +15,7 @@ import threading
 from urllib.parse import urlsplit, parse_qs
 import zipfile
 from market.collect import DATA, collect
+from market import contracts, service, storage
 from market.service import dispatch
 from market.research import snapshot, minute_csv
 
@@ -125,7 +126,7 @@ def compare_batch(source, params):
 
 
 def simulate(content, params):
-    work = ROOT / "work"
+    work = Path(os.getenv("PT_WORK",ROOT / "work"))
     work.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="session-",dir=work) as temp:
         folder = Path(temp)
@@ -229,6 +230,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         url = urlsplit(self.path)
+        if not re.fullmatch("/api/(simulate|market/[a-z_]+)",url.path):
+            return self.fail(404,"Unknown endpoint.")
+        try:
+            storage.throttle(service.connect,self.client_address[0],url.path.split("/")[-1])
+        except storage.Limited as exc:
+            return self.fail(429,str(exc))
+        except Exception:
+            return self.fail(503,"Store unavailable.")
         if url.path.startswith('/api/market/'):
             if (self.headers.get('X-PT')!='research' or self.headers.get_content_type()!='application/json'
                     or self.headers.get('Sec-Fetch-Site','same-origin')!='same-origin'):
@@ -237,17 +246,23 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch('[0-9]{1,5}',size) or not 0<int(size)<=8192:
                 return self.fail(413,'Request too large.')
             try:
-                body=json.loads(self.rfile.read(int(size)))
+                body=contracts.parse(self.rfile.read(int(size)))
                 if not isinstance(body,dict):
                     raise TypeError()
                 value=dispatch(self,url.path.split('/')[-1],body)
                 return self.send(200,json.dumps(value,allow_nan=False).encode(),'application/json')
             except (TypeError,KeyError,IndexError,AttributeError,RecursionError,OverflowError):
                 return self.fail(422,'Check the request settings.')
+            except storage.Limited as e:
+                return self.fail(429,str(e))
+            except PermissionError as e:
+                return self.fail(403,str(e)[:200])
             except ValueError as e:
                 return self.fail(422,str(e)[:200])
             except (OSError,subprocess.TimeoutExpired):
                 return self.fail(503,'Market files or engine unavailable. Check your installation.')
+            except Exception:
+                return self.fail(500,'Request could not be completed.')
         if url.path != "/api/simulate":
             return self.fail(404,"Unknown simulation endpoint.")
         if (self.headers.get("X-ParallelTrade")!=TOKEN or
@@ -284,6 +299,8 @@ def main():
     parser.add_argument("--transfer",type=Path,help="Optional folder with the project download")
     parser.add_argument("--no-build",action="store_true",help="Use the existing release executable")
     args=parser.parse_args()
+    if os.getenv("PT_ORIGIN") or storage.secret("PT_DATABASE_URL"):
+        raise SystemExit("Use production:create_app() with Gunicorn for managed deployments.")
     if not args.no_build:
         try:
             subprocess.run(["cmake","-S",ROOT,"-B",BUILD,"-DCMAKE_BUILD_TYPE=Release"],check=True)
