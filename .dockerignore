@@ -1,0 +1,14 @@
+**
+!CMakeLists.txt
+!tools/speed.cpp
+!src/
+!src/**
+!market/*.py
+!dashboard.py
+!production.py
+!requirements.txt
+!viewer/market.html
+!viewer/index.html
+!fixtures/two_symbols.csv
+!fixtures/breakout-day.csv
+!docs/POLICIES.md

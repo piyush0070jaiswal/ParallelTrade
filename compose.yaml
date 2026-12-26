@@ -1,0 +1,112 @@
+name: paralleltrade
+x-app: &app
+  image: ${PT_IMAGE:-paralleltrade:1.4}
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=1536m,mode=1777
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 140s
+  mem_limit: 3g
+  pids_limit: 256
+  environment:
+    PT_ORIGIN: https://${PT_DOMAIN:?set domain}
+    PT_DATA_RIGHTS: ${PT_DATA_RIGHTS:-pending}
+    PT_CONTACT: ${PT_CONTACT:?operator contact}
+    PT_SMTP_HOST: ${PT_SMTP_HOST:?SMTP host}
+    PT_SMTP_FROM: ${PT_SMTP_FROM:?sender}
+    PT_SMTP_USER: ${PT_SMTP_USER:?SMTP user}
+    PT_PROXIES: 172.29.71.2/32
+    PT_DATABASE_URL_FILE: /run/secrets/db
+    PT_METRICS_TOKEN_FILE: /run/secrets/metrics
+    PT_SMTP_PASSWORD_FILE: /run/secrets/smtp
+    PT_SECRET_FILE: /run/secrets/app
+    PT_OWNER_TOTP_FILE: /run/secrets/totp
+  volumes:
+    - ./market-shared:/data:ro
+  secrets: [db, metrics, smtp, app, totp]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=5)"]
+    interval: 15s
+    retries: 4
+    timeout: 8s
+    start_period: 30s
+services:
+  app:
+    <<: *app
+    build: .
+  peer: *app
+  updater:
+    image: ${PT_IMAGE:-paralleltrade:1.4}
+    restart: unless-stopped
+    command: ["python", "-m", "market.sync"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PT_DATA_RIGHTS: ${PT_DATA_RIGHTS:-pending}
+      UPSTOX_ACCESS_TOKEN_FILE: /run/providers/upstox
+    volumes:
+      - ./market-shared:/data
+      - ./providers:/run/providers:ro
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      PT_DOMAIN: ${PT_DOMAIN}
+    networks:
+      default:
+        ipv4_address: 172.29.71.2
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    ports: ["80:80", "443:443"]
+    depends_on:
+      app: {condition: service_healthy}
+      peer: {condition: service_healthy}
+  backup:
+    image: ${PT_IMAGE:-paralleltrade:1.4}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["python", "-m", "market.backup", "schedule", "/backups"]
+    environment:
+      PT_DATABASE_URL_FILE: /run/secrets/db
+      PT_BACKUP_KEYS_FILE: /run/secrets/backup
+    volumes:
+      - ${PT_BACKUP_DIR:?mount private backup storage}:/backups
+    secrets: [db, backup]
+    depends_on:
+      app: {condition: service_healthy}
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics-data:/prometheus
+    secrets: [metrics]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    volumes:
+      - ./deploy/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    secrets: [webhook]
+networks:
+  default:
+    ipam:
+      config: [{subnet: 172.29.71.0/24}]
+volumes:
+  certificates:
+  metrics-data:
+secrets:
+  db: {file: ./secrets/db}
+  metrics: {file: ./secrets/metrics}
+  smtp: {file: ./secrets/smtp}
+  app: {file: ./secrets/app}
+  totp: {file: ./secrets/totp}
+  backup: {file: ./secrets/backup}
+  webhook: {file: ./secrets/webhook}

@@ -1,0 +1,38 @@
+groups:
+  - name: paralleltrade
+    rules:
+      - alert: ParallelTradeUnavailable
+        expr: up{job="paralleltrade"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Check the app, its database and metrics authentication"}
+      - alert: ParallelTradeErrors
+        expr: sum(rate(pt_requests_total{status=~"5.."}[5m])) / sum(rate(pt_requests_total[5m])) > 0.02
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Server errors exceed two percent"}
+      - alert: ParallelTradeBackupLate
+        expr: time() - pt_backup_timestamp_seconds > 93600
+        for: 15m
+        labels: {severity: critical}
+        annotations: {summary: "Check backup storage and the last successful restore drill"}
+      - alert: ParallelTradeSlowAPI
+        expr: histogram_quantile(0.99, sum by (le) (rate(pt_latency_seconds_bucket{workload="api"}[5m]))) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "API P99 above two seconds"}
+      - alert: ParallelTradeCalendarUnavailable
+        expr: pt_calendar_available == 0
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Check the market updater and exchange calendar"}
+      - alert: ParallelTradeQuoteGap
+        expr: (pt_market_open == 1) and (pt_current_quotes == 0)
+        for: 4m
+        labels: {severity: warning}
+        annotations: {summary: "No fresh prices during an NSE session"}
+      - alert: ParallelTradeCloseLate
+        expr: pt_close_pending == 1
+        for: 4h
+        labels: {severity: warning}
+        annotations: {summary: "Closing report or candles still pending validation"}

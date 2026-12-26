@@ -1,0 +1,173 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: paralleltrade}
+spec:
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: paralleltrade}
+  template:
+    metadata:
+      labels: {app: paralleltrade}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 150
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: web
+          image: paralleltrade:1.4
+          ports: [{containerPort: 8000, name: http}]
+          envFrom: [{configMapRef: {name: paralleltrade-config}}]
+          env:
+            - {name: PT_DATABASE_URL_FILE, value: /run/secrets/db}
+            - {name: PT_SMTP_PASSWORD_FILE, value: /run/secrets/smtp}
+            - {name: PT_SECRET_FILE, value: /run/secrets/app}
+            - {name: PT_METRICS_TOKEN_FILE, value: /run/secrets/metrics}
+            - {name: PT_OWNER_TOTP_FILE, value: /run/secrets/totp}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 500m, memory: 512Mi}
+            limits: {cpu: "4", memory: 3Gi}
+          volumeMounts:
+            - {name: scratch, mountPath: /tmp}
+            - {name: keys, mountPath: /run/secrets, readOnly: true}
+            - {name: snapshot, mountPath: /data, readOnly: true}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            timeoutSeconds: 6
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            initialDelaySeconds: 25
+            timeoutSeconds: 5
+            periodSeconds: 15
+            failureThreshold: 6
+      volumes:
+        - name: scratch
+          emptyDir: {sizeLimit: 2Gi}
+        - name: keys
+          secret: {secretName: paralleltrade-app, defaultMode: 288}
+        - name: snapshot
+          persistentVolumeClaim: {claimName: paralleltrade-data, readOnly: true}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: paralleltrade}
+spec:
+  selector: {app: paralleltrade}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: paralleltrade}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: paralleltrade}
+  minReplicas: 2
+  maxReplicas: 8
+  behavior:
+    scaleDown: {stabilizationWindowSeconds: 300}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 65}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: paralleltrade}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: paralleltrade}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: paralleltrade-backup}
+spec:
+  schedule: '30 1 * * *'
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 1800
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: backup
+              image: paralleltrade:1.4
+              command: [python, -m, market.backup, save, /backups]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              env:
+                - {name: PT_DATABASE_URL_FILE, value: /run/secrets/db}
+                - {name: PT_BACKUP_KEYS_FILE, value: /run/secrets/backup}
+              volumeMounts:
+                - {name: backup, mountPath: /backups}
+                - {name: keys, mountPath: /run/secrets, readOnly: true}
+          volumes:
+            - name: backup
+              persistentVolumeClaim: {claimName: paralleltrade-backups}
+            - name: keys
+              secret: {secretName: paralleltrade-backup, defaultMode: 288}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: paralleltrade-updater}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: paralleltrade-updater}
+  template:
+    metadata:
+      labels: {app: paralleltrade-updater}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: updater
+          image: paralleltrade:1.4
+          command: [python, -m, market.sync]
+          env:
+            - name: PT_DATA_RIGHTS
+              valueFrom:
+                configMapKeyRef: {name: paralleltrade-config, key: PT_DATA_RIGHTS}
+            - {name: UPSTOX_ACCESS_TOKEN_FILE, value: /run/providers/upstox}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          volumeMounts:
+            - {name: snapshot, mountPath: /data}
+            - {name: provider, mountPath: /run/providers, readOnly: true}
+      volumes:
+        - name: snapshot
+          persistentVolumeClaim: {claimName: paralleltrade-data}
+        - name: provider
+          secret: {secretName: paralleltrade-provider, defaultMode: 288, optional: true}

@@ -1,0 +1,17 @@
+{$PT_DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 20MiB
+    }
+    @internal path /metrics /health/*
+    respond @internal 404
+    reverse_proxy app:8000 peer:8000 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto https
+        health_uri /health/ready
+        health_interval 15s
+        health_timeout 5s
+        lb_policy round_robin
+        fail_duration 15s
+    }
+}
