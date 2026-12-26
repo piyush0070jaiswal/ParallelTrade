@@ -1114,6 +1114,10 @@ select {
   main.shell {
     padding: 0 14px;
   }
+  .topbar,
+  main.shell {
+    transition: background 0.17s, border-color 0.17s;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
