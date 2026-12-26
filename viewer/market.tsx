@@ -1,7 +1,21 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react'
+import { ThemeButton, useTheme, stored, store } from './theme'
+import { api } from './transport'
+import { Access, Account, Admin, Mark, Spark, type Identity } from './access'
+import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Activity,
+  PanelLeft,
+  ShieldCheck,
+  Menu,
+  ChevronLeft,
+  ChevronRight,
+  PlusCircle,
+  MinusCircle,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  Settings2,
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
@@ -29,6 +43,8 @@ import {
 type Bar = [string, number, number, number, number, number]
 type Member = { name: string; sector: string; key: string }
 type Catalog = {
+  indexHistory: [string, number][]
+  trends: Record<string, number[]>
   members: Record<string, Member>
   start: string
   end: string
@@ -64,8 +80,7 @@ type Book = {
   step: number
   version: number
 }
-type User = {
-  name: string | null
+type User = Identity & {
   watch: string[]
   alerts: Record<string, [number, boolean]>
   saved: Config[]
@@ -115,16 +130,6 @@ const fmt = (s: string) =>
 const change = (rows: Bar[]) => rows[1][4] / rows[0][4] - 1
 const label = (s: string) => (s.length > 10 ? s.slice(11, 16) : fmt(s))
 const short = (s: string) => (s.length > 10 ? s.slice(11, 16) : fmt(s).split(' ').slice(0, 2).join(' '))
-async function api<T>(path: string, p: object = {}): Promise<T> {
-  const r = await fetch('/api/market/' + path, {
-    method: 'POST',
-    headers: { 'X-PT': 'research', 'Content-Type': 'application/json' },
-    body: JSON.stringify(p),
-  })
-  const v = await r.json()
-  if (!r.ok) throw Error(v.error || 'Request failed')
-  return v
-}
 function csv(name: string, rows: (string | number)[][]) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
@@ -176,30 +181,197 @@ function SymbolSelect({
     </select>
   )
 }
+function Explorer({
+  symbol,
+  history,
+  count,
+  candles,
+  points,
+  minutes,
+}: {
+  symbol: string
+  history: Bar[]
+  count: number
+  candles: boolean
+  points: boolean
+  minutes: boolean
+}) {
+  const [size, resize] = useState(count),
+    [offset, pan] = useState(0),
+    [ma, indicator] = useState(false),
+    [full, expand] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (full) dialog.current?.showModal()
+  }, [full])
+  const visible = Math.min(size, count),
+    back = Math.min(offset, count - visible)
+  const end = history.length - back
+  const start = end - visible
+  const slice = useMemo(() => history.slice(start, end), [history, start, end])
+  const average = useMemo(() => {
+    if (!ma) return
+    const values: number[] = []
+    for (let i = Math.max(start, 19); i < end; i++) {
+      let sum = 0
+      for (let k = 0; k < 20; k++) sum += history[i - k][4]
+      values.push(sum / 20)
+    }
+    return values
+  }, [ma, history, start, end])
+  const move = (n: number) => pan(Math.min(count - visible, Math.max(0, n)))
+  const zoom = (scale: number) => {
+    const next = Math.min(count, Math.max(12, Math.round(visible * scale)))
+    resize(next)
+    pan(Math.min(back, count - next))
+  }
+  const tools = (
+    <div className="chart-tools row wrap">
+      <button
+        className="indicator"
+        aria-pressed={ma}
+        onClick={() => indicator(!ma)}
+        title="Simple moving average of 20 closing prices"
+      >
+        <Activity />
+        SMA 20{ma && average?.length ? ' · ' + numeric.format(average.at(-1)! / 100) : ''}
+      </button>
+      <div className="inline">
+        <button
+          className="icon"
+          disabled={back + visible >= count}
+          aria-label="Earlier bars"
+          title="Earlier bars"
+          onClick={() => move(back + Math.ceil(visible / 3))}
+        >
+          <ChevronLeft />
+        </button>
+        <button
+          className="icon"
+          disabled={!back}
+          aria-label="Later bars"
+          title="Later bars"
+          onClick={() => move(back - Math.ceil(visible / 3))}
+        >
+          <ChevronRight />
+        </button>
+        <button
+          className="icon"
+          disabled={visible === count}
+          aria-label="Zoom out"
+          title="Zoom out"
+          onClick={() => zoom(1.6)}
+        >
+          <MinusCircle />
+        </button>
+        <button
+          className="icon"
+          disabled={visible <= 12}
+          aria-label="Zoom in"
+          title="Zoom in"
+          onClick={() => zoom(0.625)}
+        >
+          <PlusCircle />
+        </button>
+        <button
+          className="icon"
+          disabled={visible === count}
+          aria-label="Reset zoom"
+          title="Reset zoom"
+          onClick={() => {
+            resize(count)
+            pan(0)
+          }}
+        >
+          <RotateCcw />
+        </button>
+        <button
+          className="icon"
+          aria-label={full ? 'Close expanded chart' : 'Expand chart'}
+          title={full ? 'Close expanded chart' : 'Expand chart'}
+          onClick={() => expand(!full)}
+        >
+          {full ? <Minimize2 /> : <Maximize2 />}
+        </button>
+      </div>
+    </div>
+  )
+  const graph = (
+    <>
+      {tools}
+      <Chart
+        bars={slice}
+        candles={candles}
+        points={points}
+        average={average}
+        pan={visible < count ? move : undefined}
+        offset={back}
+      />
+      <div className="row wrap foot">
+        <small>
+          {minutes ? fmt(slice[0][0].slice(0, 10)) + ' · ' : ''}
+          {label(slice[0][0])} – {label(slice.at(-1)![0])}
+          {minutes ? ' IST' : ''}
+        </small>
+        <small>
+          {num(visible)} {minutes ? 'minutes' : 'sessions'}
+          {back || visible < count ? ' · Drag to pan' : ''}
+        </small>
+      </div>
+    </>
+  )
+  return full ? (
+    <dialog
+      className="expanded"
+      ref={dialog}
+      onCancel={() => expand(false)}
+      aria-label="Expanded price chart"
+    >
+      <h2>
+        {symbol} · {minutes ? '1 min' : 'Daily'}
+      </h2>
+      {graph}
+    </dialog>
+  ) : (
+    graph
+  )
+}
+
 function Chart({
   bars,
   compare,
+  average,
+  pan,
+  offset = 0,
   candles = false,
   points = false,
 }: {
   bars: Bar[]
   compare?: number[]
+  average?: number[]
+  pan?: (n: number) => void
+  offset?: number
   candles?: boolean
   points?: boolean
 }) {
+  const drag = useRef<{ x: number; offset: number } | null>(null)
   const [at, hover] = useState<number | null>(null)
   const id = at === null ? bars.length - 1 : Math.min(at, bars.length - 1)
   const W = 790,
     H = 221,
     n = bars.length
-  const lo = Math.min(...bars.map((b) => (candles ? b[3] : b[4])), ...(compare || [])),
-    hi = Math.max(...bars.map((b) => (candles ? b[2] : b[4])), ...(compare || []))
+  const lo = Math.min(
+      ...bars.map((b) => (candles ? b[3] : b[4])),
+      ...(compare || []),
+      ...(average || []),
+    ),
+    hi = Math.max(...bars.map((b) => (candles ? b[2] : b[4])), ...(compare || []), ...(average || []))
   const step = (hi - lo || 100) / 4
   const y = (v: number) => 8 + (((hi - v) / step) * (H - 16)) / 4
   const x = (i: number) => ((i + 0.5) * W) / n
   const path = (vals: number[]) =>
     vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(v).toFixed(2)).join(' ')
-  const curve = path(bars.map((b) => b[4]))
+  const curve = useMemo(() => path(bars.map((b) => b[4])), [bars, hi, lo])
   const volume = Math.max(0, ...bars.map((b) => b[5]))
   const candleWidth = Math.max(0.65, Math.min(15, (W / n) * 0.68))
   const price = (v: number) => (points ? numeric.format(v / 100) : money(v))
@@ -214,8 +386,21 @@ function Chart({
       aria-valuemax={n - 1}
       aria-valuenow={id}
       aria-valuetext={label(a[0]) + ' ' + price(a[4])}
+      onPointerDown={(e) => {
+        if (pan) {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current = { x: e.clientX, offset }
+        }
+      }}
+      onLostPointerCapture={() => {
+        drag.current = null
+      }}
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
+        if (drag.current && pan) {
+          pan(drag.current.offset + Math.round((n * (e.clientX - drag.current.x)) / r.width))
+          return
+        }
         hover(Math.max(0, Math.min(n - 1, Math.floor((n * (e.clientX - r.left)) / r.width))))
       }}
       onPointerLeave={() => hover(null)}
@@ -233,63 +418,84 @@ function Chart({
           <span>{num(Math.round((hi - step * i) / 100))}</span>
         </div>
       ))}
-      <svg viewBox="0 0 790 270" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="fade" x2="0" y2="1">
-            <stop stopColor="#386aff" stopOpacity=".22" />
-            <stop offset="1" stopColor="#386aff" stopOpacity=".01" />
-          </linearGradient>
-        </defs>
-        {volume > 0 &&
-          bars.map((b, i) => (
-            <rect
-              key={i}
-              x={x(i) - candleWidth / 2}
-              width={candleWidth}
-              y={268 - (37 * b[5]) / volume}
-              height={(37 * b[5]) / volume}
-              fill={b[4] >= b[1] ? '#98ded0' : '#ffb5c2'}
-            />
-          ))}
-        {compare && (
-          <path
-            d={path(compare)}
-            fill="none"
-            stroke="#a5adc6"
-            strokeWidth="1.7"
-            vectorEffect="non-scaling-stroke"
-          />
-        )}
-        {candles ? (
-          bars.map((b, i) => {
-            const color = b[4] >= b[1] ? '#09aa83' : '#ed647d'
-            return (
-              <g key={i}>
-                <path d={'M' + x(i) + ' ' + y(b[2]) + 'V' + y(b[3])} stroke={color} />
+      {useMemo(
+        () => (
+          <svg viewBox="0 0 790 270" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fade" x2="0" y2="1">
+                <stop stopColor="#386aff" stopOpacity=".22" />
+                <stop offset="1" stopColor="#386aff" stopOpacity=".01" />
+              </linearGradient>
+            </defs>
+            {volume > 0 &&
+              bars.map((b, i) => (
                 <rect
+                  key={i}
                   x={x(i) - candleWidth / 2}
                   width={candleWidth}
-                  y={Math.min(y(b[1]), y(b[4]))}
-                  height={Math.max(1, Math.abs(y(b[1]) - y(b[4])))}
-                  fill={color}
+                  y={268 - (37 * b[5]) / volume}
+                  height={(37 * b[5]) / volume}
+                  fill={b[4] >= b[1] ? '#98ded0' : '#ffb5c2'}
                 />
-              </g>
-            )
-          })
-        ) : (
-          <>
-            <path d={curve + ' L' + x(n - 1) + ' 225 L' + x(0) + ' 225 Z'} fill="url(#fade)" />
-            <path
-              d={curve}
-              fill="none"
-              stroke="#3767f6"
-              strokeLinejoin="round"
-              strokeWidth="2.2"
-              vectorEffect="non-scaling-stroke"
-            />
-          </>
-        )}
-      </svg>
+              ))}
+            {compare && (
+              <path
+                d={path(compare)}
+                fill="none"
+                stroke="#a5adc6"
+                strokeWidth="1.7"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            {candles ? (
+              bars.map((b, i) => {
+                const color = b[4] >= b[1] ? 'var(--rise)' : 'var(--fall)'
+                return (
+                  <g key={i}>
+                    <path d={'M' + x(i) + ' ' + y(b[2]) + 'V' + y(b[3])} stroke={color} />
+                    <rect
+                      x={x(i) - candleWidth / 2}
+                      width={candleWidth}
+                      y={Math.min(y(b[1]), y(b[4]))}
+                      height={Math.max(1, Math.abs(y(b[1]) - y(b[4])))}
+                      fill={color}
+                    />
+                  </g>
+                )
+              })
+            ) : (
+              <>
+                <path d={curve + ' L' + x(n - 1) + ' 225 L' + x(0) + ' 225 Z'} fill="url(#fade)" />
+                <path
+                  d={curve}
+                  fill="none"
+                  stroke="var(--curve)"
+                  strokeLinejoin="round"
+                  strokeWidth="2.2"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </>
+            )}
+            {!!average?.length && (
+              <path
+                d={average
+                  .map((v, i) => (i ? 'L' : 'M') + x(i + n - average.length) + ' ' + y(v))
+                  .join(' ')}
+                fill="none"
+                stroke="var(--average)"
+                strokeWidth="1.7"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </svg>
+        ),
+        [bars, compare, average, candles, hi, lo],
+      )}
+      {at !== null && (
+        <div className="level" style={{ top: y(a[4]) / 2.7 + '%' }}>
+          <span>{numeric.format(a[4] / 100)}</span>
+        </div>
+      )}
       {[0, 0.25, 0.5, 0.75, 1].map((r) => (
         <span className="tick" key={r} style={{ left: r * 100 + '%' }}>
           {bars.at(-1)![0].slice(0, 4) !== bars[0][0].slice(0, 4)
@@ -365,7 +571,7 @@ function Delta({ n }: { n: number }) {
 }
 function Markets({ data, user, symbol, pick, act, report, trade }: Props & { trade: () => void }) {
   const [range, setRange] = useState('3M'),
-    [kind, setKind] = useState('Line'),
+    [kind, setKind] = useState(() => (stored('pt-candles') ? 'Candles' : 'Line')),
     [query, search] = useState(''),
     [sector, setSector] = useState('All sectors'),
     [sort, sortBy] = useState('Change')
@@ -550,28 +756,28 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
               <button
                 className="icon outline"
                 aria-label="Toggle candles"
-                onClick={() => setKind(kind === 'Line' ? 'Candles' : 'Line')}
+                onClick={() => {
+                  store('pt-candles', kind === 'Line')
+                  setKind(kind === 'Line' ? 'Candles' : 'Line')
+                }}
               >
                 {kind === 'Line' ? <ChartCandlestick /> : <LineChart />}
               </button>
             </div>
           </div>
           {bars.length ? (
-            <Chart bars={bars} candles={kind !== 'Line'} points={isIndex} />
+            <Explorer
+              key={symbol + range}
+              symbol={symbol}
+              history={range === '1D' && !isIndex ? series!.minutes : daily}
+              count={bars.length}
+              candles={kind !== 'Line'}
+              points={isIndex}
+              minutes={range === '1D' && !isIndex}
+            />
           ) : (
             <div className="empty">Loading bars…</div>
           )}
-          <div className="row wrap foot">
-            <small>
-              {range === '1D'
-                ? '1-minute bars · ' + fmt(data.session) + ' IST'
-                : 'Daily bars · ' + (bars.length ? fmt(bars[0][0]) + ' – ' + fmt(last) : '')}
-            </small>
-            <small>
-              {range === '1D' ? 'Regular hours' : num(bars.length) + ' sessions'}
-              {!isIndex ? ' · Volume below' : ''}
-            </small>
-          </div>
         </section>
         <section className="card list">
           <div className="row">
@@ -582,12 +788,16 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
             <small>{user.watch.length} stocks</small>
           </div>
           <div className="watch">
+            {!user.watch.length && <p className="empty">Star a stock below to track it here.</p>}
             {user.watch.map((s) => (
               <div key={s} className={'row watchrow ' + (symbol === s ? 'selected' : '')}>
                 <button onClick={() => choose(s)}>
                   <b>{s}</b>
                   <small>{data.members[s].sector}</small>
                 </button>
+                <span className={'micro ' + tone(change(q[s]))}>
+                  <Spark values={data.trends[s]} />
+                </span>
                 <div>
                   <b>{money(q[s][1][4])}</b>
                   <small className={tone(change(q[s]))}>{pct(change(q[s]))}</small>
@@ -1042,7 +1252,8 @@ function Test({ data, symbol, user, act, report }: Props) {
                   '× serial speed · ' +
                   (median(0) > median(1) ? 'Parallel' : 'Serial') +
                   ' faster'}{' '}
-              · Median of {r.timings.length} paired trials. Engine time includes worker setup on first use and excludes file I/O.
+              · Median of {r.timings.length} paired trials. Engine time includes worker setup on first
+              use and excludes file I/O.
             </small>
           </section>
           <section className="card universe">
@@ -1509,15 +1720,96 @@ function Sources({ data }: { data: Catalog }) {
   )
 }
 const pages = ['Markets', 'Backtest', 'Paper trading', 'Data']
+const ownerLink = () => new URLSearchParams(location.hash.slice(1)).get('owner') || ''
+function clearOwnerLink() {
+  if (ownerLink()) history.replaceState(null, '', location.pathname + location.search)
+}
+const checkInvite = (invite: string) => api<{ valid: boolean }>('check_invite', { invite })
 function App() {
   const [data, setData] = useState<Catalog>(),
     [user, setUser] = useState<User>(),
     [symbol, pick] = useState('RELIANCE'),
     [page, go] = useState(0)
   const [error, report] = useState(''),
-    [modal, open] = useState(false),
-    [method, select] = useState('Sign in')
-  const dialog = useRef<HTMLDialogElement>(null)
+    [access, open] = useState(false)
+  const [menu, showMenu] = useState(false)
+  const [invite, invitation] = useState<string | null>(() => (ownerLink() ? null : ''))
+  useEffect(() => {
+    let revision = 0
+    const resolveLink = async () => {
+      const step = ++revision
+      const code = ownerLink()
+      if (!code) {
+        invitation('')
+        return
+      }
+      invitation(null)
+      report('')
+      try {
+        const { valid } = await checkInvite(code)
+        if (revision !== step || ownerLink() !== code) return
+        if (!valid) clearOwnerLink()
+        invitation(valid ? code : '')
+      } catch {
+        if (revision !== step || ownerLink() !== code) return
+        invitation('')
+        report('Could not check the owner link. Reload to retry or continue as a guest.')
+      }
+    }
+    resolveLink()
+    window.addEventListener('hashchange', resolveLink)
+    return () => {
+      revision++
+      window.removeEventListener('hashchange', resolveLink)
+    }
+  }, [])
+  const input = useRef<HTMLInputElement>(null)
+  const generation = useRef(0)
+  const theme = useTheme()
+  const [mini, setMini] = useState(() => stored('pt-mini'))
+  useEffect(() => {
+    document.body.classList.toggle('mini', mini)
+    store('pt-mini', mini)
+  }, [mini])
+  const refresh = async () => {
+    const n = generation.current
+    try {
+      const next = await api<User>('me')
+      if (n !== generation.current) return
+      if (user?.name !== next.name || user?.owner !== next.owner) {
+        go(0)
+        report('')
+      }
+      setUser(next)
+    } catch {}
+  }
+  useEffect(() => {
+    const focus = () => {
+      if (user?.name) refresh()
+    }
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.key === '/' &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        input.current &&
+        !(e.target as HTMLElement)?.matches('input,select,textarea')
+      ) {
+        e.preventDefault()
+        input.current.focus()
+      }
+    }
+    window.addEventListener('focus', focus)
+    window.addEventListener('keydown', key)
+    const tick = setInterval(() => {
+      if (!document.hidden) focus()
+    }, 60000)
+    return () => {
+      window.removeEventListener('focus', focus)
+      window.removeEventListener('keydown', key)
+      clearInterval(tick)
+    }
+  }, [user])
   useEffect(() => {
     Promise.all([api<Catalog>('catalog'), api<User>('me')])
       .then(([d, u]) => {
@@ -1526,73 +1818,216 @@ function App() {
       })
       .catch((e) => report(e.message))
   }, [])
-  useEffect(() => {
-    if (modal) dialog.current?.showModal()
-  }, [modal])
+  const leaveAccess = () => {
+    open(false)
+    invitation('')
+    clearOwnerLink()
+    report('')
+  }
   const act = async (path: string, p: object = {}) => {
+    generation.current++
     try {
       report('')
-      if (!user?.name && !['login', 'register', 'guest', 'logout'].includes(path)) await api('guest')
-      setUser(await api<User>(path, p))
+      const result = await api<User>(path, p)
+      const next = ['login', 'register', 'guest', 'password'].includes(path)
+        ? await api<User>('me')
+        : result
+      if (result.name && !next.name)
+        throw Error(
+          'Your browser blocked the session cookie. Open this page in a separate tab and allow cookies, then sign in.',
+        )
+      generation.current++
+      setUser(next)
+      if (['login', 'register', 'guest', 'logout'].includes(path)) {
+        go(0)
+        showMenu(false)
+        pick('RELIANCE')
+        leaveAccess()
+        window.scrollTo(0, 0)
+      }
       return true
     } catch (e) {
+      // A valid invitation can expire or be redeemed in another tab while the form is open.
+      if (invite && (path === 'register' || path === 'login')) {
+        const state = await checkInvite(invite).catch(() => null)
+        if (state && !state.valid && ownerLink() === invite) {
+          leaveAccess()
+          if (user?.name) refresh()
+          return false
+        }
+      }
       report((e as Error).message)
+      if (user?.name) refresh()
       return false
     }
   }
-  if (!data || !user) return <div className="empty">{error || 'Opening market workspace…'}</div>
+  if (!data || !user || invite === null)
+    return (
+      <div className="empty">
+        {error || 'Opening market workspace…'}
+        {error && <button onClick={() => location.reload()}>Retry</button>}
+      </div>
+    )
+  if (invite || access || !user.name)
+    return (
+      <Access
+        key={invite ? 'setup' : 'regular'}
+        user={user}
+        series={data}
+        act={act}
+        invite={invite}
+        theme={theme}
+        error={error}
+        back={leaveAccess}
+        clear={() => report('')}
+      />
+    )
   const navigate = (n: number) => {
     report('')
     go(n)
+    showMenu(false)
     window.scrollTo(0, 0)
   }
   const props = { data, user, symbol, pick, act, report }
   const signed = user.name && user.name !== 'Guest'
   return (
     <>
-      <header>
+      <header className={menu ? 'menu-open' : ''}>
         <div className="shell top">
-          <button className="brand" onClick={() => navigate(0)}>
-            <svg width="32" height="32" viewBox="0 0 32 32">
-              <rect width="32" height="32" fill="#355af2" rx="10" />
-              <path d="M6 23L11 10H15.5L10.5 23Z" fill="#bed9ff" />
-              <path d="M12.5 23L19 6.5H23.5L17 23Z" fill="white" />
-              <path d="M19 23L22.5 14H27L23.5 23Z" fill="#89f3e4" />
-            </svg>
-            <span>
-              Parallel<em>Trade</em>
-            </span>
+          <button className="brand" aria-label="ParallelTrade markets" onClick={() => navigate(0)}>
+            <Mark />
           </button>
+          <button
+            className="menu-toggle icon"
+            aria-expanded={menu}
+            aria-label="Workspace menu"
+            onClick={() => showMenu(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
+          <span className="nav-heading">Workspace</span>
           <nav>
             {pages.map((x, i) => (
-              <button key={i} aria-current={i === page ? 'page' : undefined} onClick={() => navigate(i)}>
+              <button
+                key={i}
+                title={x}
+                aria-label={x}
+                aria-current={i === page ? 'page' : undefined}
+                onClick={() => navigate(i)}
+              >
                 {[<BarChart3 />, <FlaskConical />, <Wallet />, <Database />][i]}
-                {x}
+                <span>{x}</span>
               </button>
             ))}
           </nav>
-          <div className="inline right">
-            <a href="/lab" className="lab">
-              Execution lab <ExternalLink />
-            </a>
-            <button
-              className="outline login"
-              onClick={() => {
-                report('')
-                select('Sign in')
-                open(true)
-              }}
-            >
-              <CircleUserRound />
-              {signed ? user.name : 'Sign in'}
-            </button>
-          </div>
+          <a href="/lab" className="lab" title="Execution lab">
+            <Activity />
+            <span>Execution lab</span>
+          </a>
+          {signed && (
+            <>
+              <span className="nav-heading">Preferences</span>
+              <nav className="preferences">
+                {user.owner && (
+                  <button
+                    title="Admin"
+                    aria-label="Admin"
+                    aria-current={page === 5 ? 'page' : undefined}
+                    onClick={() => navigate(5)}
+                  >
+                    <ShieldCheck />
+                    <span>Admin</span>
+                  </button>
+                )}
+                <button
+                  title="Account"
+                  aria-label="Account"
+                  aria-current={page === 4 ? 'page' : undefined}
+                  onClick={() => {
+                    refresh()
+                    navigate(4)
+                  }}
+                >
+                  <Settings2 />
+                  <span>Account</span>
+                </button>
+              </nav>
+            </>
+          )}
+          <button
+            className="collapse"
+            aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-pressed={mini}
+            onClick={() => setMini(!mini)}
+          >
+            <PanelLeft />
+          </button>
         </div>
       </header>
+      <div className="topbar">
+        <label className="stock-search">
+          <Search />
+          <input
+            ref={input}
+            type="search"
+            list="symbols"
+            aria-label="Search stocks"
+            placeholder="Search NSE stocks"
+            autoComplete="off"
+            onChange={(e) => {
+              const s = e.target.value.toUpperCase().trim()
+              if (Object.hasOwn(data.members, s)) {
+                pick(s)
+                navigate(0)
+                e.target.value = ''
+                e.target.blur()
+              }
+            }}
+          />
+          <kbd>/</kbd>
+        </label>
+        <datalist id="symbols">
+          {Object.keys(data.members)
+            .sort()
+            .map((s) => (
+              <option key={s} value={s} />
+            ))}
+        </datalist>
+        <span className="status inline">
+          <CalendarDays />
+          Historical close · {fmt(data.end)}
+        </span>
+        <ThemeButton {...theme} />
+        <button
+          className="outline login"
+          onClick={() => {
+            report('')
+            if (signed) {
+              refresh()
+              navigate(4)
+            } else open(true)
+          }}
+        >
+          {signed ? <span className="avatar">{user.name[0]}</span> : <CircleUserRound />}
+          <span>{signed ? user.name : 'Sign in'}</span>
+          {signed && <ChevronRight />}
+        </button>
+      </div>
       <main className="shell">
         <div className="row heading">
           <div>
-            <h1>{['Market overview', 'Strategy backtest', 'Paper trading', 'Market data'][page]}</h1>
+            <h1>
+              {
+                [
+                  'Market overview',
+                  'Strategy backtest',
+                  'Paper trading',
+                  'Market data',
+                  'Account settings',
+                  'Admin console',
+                ][page]
+              }
+            </h1>
             <small>
               <CalendarDays />
               {
@@ -1601,6 +2036,8 @@ function App() {
                   'Daily candles · ' + fmt(data.start) + ' – ' + fmt(data.end),
                   'Simulated orders only · INR',
                   'Sources, validation and coverage',
+                  'Manage your sessions, password and appearance',
+                  'Manage member access and review activity',
                 ][page]
               }
             </small>
@@ -1612,7 +2049,7 @@ function App() {
             </button>
           )}
         </div>
-        {error && !modal && (
+        {error && (
           <div role="alert" className="row notice">
             {error}
             <button onClick={() => report('')}>
@@ -1620,15 +2057,21 @@ function App() {
             </button>
           </div>
         )}
-        {page === 0 ? (
-          <Markets {...props} trade={() => navigate(2)} />
-        ) : page === 1 ? (
-          <Test {...props} />
-        ) : page === 2 ? (
-          <Paper {...props} />
-        ) : (
-          <Sources data={data} />
-        )}
+        <div className="page-body" key={page}>
+          {page === 5 && user.owner ? (
+            <Admin refreshIdentity={refresh} />
+          ) : page === 4 && signed ? (
+            <Account user={user} act={act} signout={() => act('logout')} theme={theme} report={report} />
+          ) : page === 0 ? (
+            <Markets {...props} trade={() => navigate(2)} />
+          ) : page === 1 ? (
+            <Test {...props} />
+          ) : page === 2 ? (
+            <Paper {...props} />
+          ) : (
+            <Sources data={data} />
+          )}
+        </div>
         <footer className="row wrap">
           <span>ParallelTrade · Research & paper trading</span>
           {document.querySelector('meta[name=project-download]') && (
@@ -1637,101 +2080,6 @@ function App() {
           <button onClick={() => navigate(3)}>NSE Indices · Upstox · Data sources</button>
         </footer>
       </main>
-      {modal && (
-        <dialog
-          ref={dialog}
-          onCancel={() => {
-            report('')
-            open(false)
-          }}
-        >
-          <div className="row">
-            <h2>
-              <CircleUserRound />
-              {signed ? user.name : 'Your workspace'}
-            </h2>
-            <button
-              aria-label="Close"
-              className="icon"
-              onClick={() => {
-                report('')
-                open(false)
-              }}
-            >
-              <X />
-            </button>
-          </div>
-          {signed ? (
-            <>
-              <p>Watchlists, alerts, saved setups and paper books are stored in your account.</p>
-              <button
-                className="primary wide"
-                onClick={async () => {
-                  if (await act('logout')) {
-                    open(false)
-                    navigate(0)
-                  }
-                }}
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <p>
-                Save your research on this server. Guest changes stay separate and expire in seven days.
-              </p>
-              <Seg items={['Sign in', 'Create account']} current={method} set={select} />
-              <form
-                className="settings"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const f = new FormData(e.currentTarget)
-                  if (
-                    await act(method === 'Sign in' ? 'login' : 'register', {
-                      name: f.get('name'),
-                      password: f.get('password'),
-                    })
-                  ) {
-                    open(false)
-                    navigate(0)
-                  }
-                }}
-              >
-                <label>
-                  Username
-                  <input
-                    name="name"
-                    required
-                    autoComplete="username"
-                    minLength={3}
-                    maxLength={32}
-                    pattern="[A-Za-z0-9_]+"
-                  />
-                </label>
-                <label>
-                  Password
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    minLength={10}
-                    maxLength={128}
-                    autoComplete={method === 'Sign in' ? 'current-password' : 'new-password'}
-                    placeholder="10 or more characters"
-                  />
-                </label>
-                <button className="primary wide">{method}</button>
-              </form>
-            </>
-          )}
-          {error && (
-            <p role="alert" className="notice">
-              {error}
-            </p>
-          )}
-        </dialog>
-      )}
     </>
   )
 }

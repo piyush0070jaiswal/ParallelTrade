@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from urllib.parse import quote
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -22,8 +22,23 @@ API = "https://api.upstox.com/v3/historical-candle/"
 INDEX = "NIFTY 50"
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def open_provider(request, timeout):
+    if request.type != "https" or request.host not in {
+        "www.niftyindices.com",
+        "nsearchives.nseindia.com",
+        "api.upstox.com",
+    }:
+        raise ValueError("Unknown market data provider.")
+    return build_opener(NoRedirect()).open(request, timeout=timeout)
+
+
 def fetch(url):
-    with urlopen(
+    with open_provider(
         Request(url, headers={"User-Agent": "ParallelTrade/1.0 (market research)"}), timeout=20
     ) as res:
         return res.read(10_000_000)

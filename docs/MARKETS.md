@@ -1,4 +1,4 @@
-# Real-market workspace · 1.0
+# Real-market workspace · 1.3
 
 ParallelTrade is a private NSE research and paper-trading application. Open Markets to filter the constituent table by industry, volume or daily return. Pick a stock, choose 1D for the captured minute session or a longer daily range, and switch the chart between candles and lines. Star stocks for the watchlist. Prices in Markets are a closing snapshot. The Live tab in Paper trading requests fresh quotes separately.
 
@@ -45,11 +45,21 @@ Replay and Live each start with ₹1,00,000 of simulated cash. Replay fills at a
 
 Paper fills use the displayed price without costs and are capped at ₹25,000 per stock at purchase. Selling more than held and stale live quotes are refused. Live equity is hidden when any position lacks a current mark. Alerts check the snapshot and the selected instrument in the paper view. There is no background notification service. Export before resetting a book.
 
-Sign in before saving work to keep it across devices with access to this server. Guest and registered workspaces are separate. Sessions expire after seven days. Passwords use salted scrypt hashes. Session IDs are stored hashed. The private SQLite file contains usernames, watchlists, alerts, paper books and saved setups. Back it up with the server stopped. There is no password recovery. Use a unique password.
+Sign in before saving work to keep it across devices with access to this server. Guest and registered workspaces are separate. Sessions expire after seven days. Passwords use salted scrypt hashes. Session IDs are stored hashed. The private SQLite file contains usernames, watchlists, alerts, paper books and saved setups. Use the [backup instructions](OPERATIONS.md). Email recovery is available in production mode. Use a unique password.
+
+## Owner access and member accounts
+
+Use `python3 -m market.owner` on the server with the same working directory and `PT_DATA` setting as the dashboard. The link targets loopback on port 3000. If you use a private HTTPS origin, replace only the address before the fragment. Anyone with the invitation and access to the site can claim the owner role until the invitation is used or expires. Only an invitation digest is stored. The command refuses to replace an active owner.
+
+**Admin** shows registered usernames, session counts, access status, last sign-ins and recent events. The event log retains the latest 500 changes and displays 30. Suspension ends existing sessions and blocks sign-in until restored. It preserves account data. Pausing registration leaves guest access and existing sign-ins available. Public research views and the execution lab are still available to visitors with access to the server. Server-side checks protect account data and administration.
+
+**Account** allows a signed-in member to end other sessions. Changing the password requires the current password and replaces every session, including the current session, which receives a fresh cookie. There is no email reset. Guest data expires with its session and does not transfer on sign-up. Browser theme and candle preferences are local to the device.
+
+The welcome chart uses the most recent 21, 63, 126 or 252 index closes. The percentage is for the selected period. Watchlist sparklines use 24 closes and the adjacent percentage compares the last two. SMA 20 averages the current and preceding 19 closes at the selected interval. It is a visual overlay and has no effect on the strategy.
 
 ## Private hosting and checks
 
-Run the Python service on loopback or behind a private authenticated HTTPS gateway like the owner-only Cloud preview. Keep a persistent, writable `PT_DATA` directory for the snapshot, cache and SQLite database. Set the working directory to the repository root. Preserve the public host header and cookies. Restrict access to the application port. Do not expose the built-in server directly to the public internet. This release has no exchange order route. Public launch would require a hardened web tier, account recovery, monitoring, security review, licensed data and review of applicable broker and regulatory requirements.
+Run the Python service on loopback or behind a private authenticated HTTPS gateway like the owner-only Cloud preview. Keep a persistent, writable `PT_DATA` directory for the snapshot, cache and SQLite database. Set the working directory to the repository root. Preserve the public host header and cookies. Restrict access to the application port. Do not expose the built-in server directly to the public internet. This release has no exchange order route. For the separate production stack follow the [operations guide](OPERATIONS.md). Public launch still requires verified infrastructure, a security review, licensed data and review of applicable broker and regulatory requirements.
 
 For development, use Python 3.11+, CMake 3.20+, a C++20 compiler with chrono formatting and Node 20+ for UI changes. Browser checks use Playwright for Python and Chromium on PATH.
 
@@ -60,6 +70,7 @@ ctest --test-dir build --output-on-failure
 (cd viewer && npm ci && npm run build)
 python3 tests/check_viewer.py
 python3 tests/check_dashboard.py --full
+python3 tests/check_access.py
 python3 tests/check_market.py
 python3 -m tools.market_benchmark
 ```

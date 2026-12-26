@@ -5,3 +5,11 @@
 /viewer/node_modules/
 __pycache__/
 /market-data/
+.env
+.env.*
+/secrets/
+/backups/
+*.sqlite*
+*.pem
+*.key
+*.ptbackup

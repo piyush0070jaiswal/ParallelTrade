@@ -33,9 +33,12 @@ def catalog():
         daily=sum(len(h[s]) for s in d["members"]),
         counts={s: [len(h[s]), h[s][0][0]] for s in d["members"]},
         quotes={s: bars[-2:] for s, bars in h.items()},
+        indexHistory=[[b[0], b[4]] for b in h[INDEX][-252:]],
+        trends={s: [row[4] for row in history[-24:]] for s, history in h.items()},
     )
 
 
+@lru_cache(maxsize=1)
 def minute_csv():
     d = snapshot()
     result = ["start_ist,symbol,open_p,high_p,low_p,close_p,volume"]

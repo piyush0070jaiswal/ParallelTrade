@@ -1,20 +1,18 @@
 """Same-origin market API. Never place or forward a broker order."""
 
-import hashlib
+from . import access, contracts, storage, identity
 import hmac
 import json
-import os
 import re
 import secrets
-import sqlite3
 import threading
 import time
 from contextlib import closing
 from datetime import datetime, timedelta
 from http.cookies import SimpleCookie
 from urllib.parse import quote
-from urllib.request import Request, urlopen
-from .collect import API, DATA, IST, candles, fetch, paise
+from urllib.request import Request
+from .collect import open_provider, API, DATA, IST, candles, fetch, paise
 from .research import backtest, catalog, integer, snapshot
 
 LOCK = threading.Lock()
@@ -26,7 +24,7 @@ CACHE = {}
 def latest(sym):
     """Upstox broker quotes if configured, otherwise the latest completed intraday bar."""
     key = snapshot()["members"][sym]["key"]
-    token = os.getenv("UPSTOX_ACCESS_TOKEN")
+    token = storage.secret("UPSTOX_ACCESS_TOKEN")
     with LOCK:
         now = datetime.now(IST)
         prev = CACHE.get(sym)
@@ -44,7 +42,7 @@ def latest(sym):
                     + quote(key, safe=""),
                     headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
                 )
-                with urlopen(req, timeout=6) as response:
+                with open_provider(req, timeout=6) as response:
                     row = next(iter(json.load(response)["data"].values()))
                 stamp = datetime.fromtimestamp(int(row["last_trade_time"]) / 1000, IST)
                 price = paise(row["last_price"])
@@ -81,13 +79,7 @@ def newbook():
 
 
 def connect():
-    db = sqlite3.connect(DATA / "accounts.sqlite", timeout=6)
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY, salt BLOB, digest BLOB, state TEXT);
-    CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, name TEXT, expires INTEGER);
-    CREATE TABLE IF NOT EXISTS failures(name TEXT, stamp INTEGER);
-    """)
-    return db
+    return storage.connect(DATA)
 
 
 def login(db, action, p):
@@ -100,19 +92,42 @@ def login(db, action, p):
         or not 10 <= len(password) <= 128
     ):
         raise ValueError("Use 3–32 letters, numbers or underscores and a password of 10–128 characters.")
-    db.execute("DELETE FROM failures WHERE stamp<?", (time.time() - 300,))
-    if db.execute("SELECT COUNT(*) FROM failures WHERE name=?", (user,)).fetchone()[0] >= 6:
-        raise ValueError("Too many attempts. Try again in five minutes.")
+    if "invite" in p:
+        access.valid_invite(db, p["invite"])
+    elif action == "register" and not access.status(db)[1]:
+        raise ValueError("New registrations are paused by the workspace owner.")
+    access.limit_attempts(db, user)
     row = db.execute("SELECT salt,digest FROM users WHERE name=?", (user,)).fetchone()
     salt = row[0] if row else secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1, maxmem=64 * 1024**2)
+    digest = access.derive(password, salt)
+    if action == "login" and (not row or not hmac.compare_digest(digest, row[1])):
+        access.failed(db, user)
+    if identity.enabled() and ("invite" in p or user == access.status(db)[0]):
+        identity.owner_factor(db, user, p)
     if action == "register" and not row:
+        if identity.enabled():
+            email = identity.verify(db, user, "register", p)
+            if db.execute("SELECT 1 FROM mail WHERE email=?", (email,)).fetchone():
+                raise ValueError("Account unavailable.")
+            db.execute("INSERT INTO mail VALUES (?,?)", (user, email))
         db.execute("INSERT INTO users VALUES (?,?,?,?)", (user, salt, digest, json.dumps(initial())))
-    elif action != "login" or not row or not hmac.compare_digest(digest, row[1]):
-        db.execute("INSERT INTO failures VALUES (?,?)", (user, time.time()))
-        db.commit()
-        raise ValueError("Username unavailable or credentials incorrect.")
+    elif action != "login":
+        access.failed(db, user)
+    if db.execute("SELECT 1 FROM access WHERE name=? AND disabled=1", (user,)).fetchone():
+        raise PermissionError("This account is suspended. Contact the workspace owner.")
     db.execute("DELETE FROM failures WHERE name=?", (user,))
+    db.execute(
+        """INSERT INTO access(name,last_login) VALUES(?,?)
+        ON CONFLICT(name) DO UPDATE SET last_login=excluded.last_login""",
+        (user, int(time.time())),
+    )
+    if "invite" in p:
+        # The caller holds an immediate transaction from validation through consumption.
+        db.execute("UPDATE workspace SET owner=?,invite=NULL,deadline=NULL", (user,))
+        db.execute("DELETE FROM sessions WHERE name=?", (user,))
+        access.log(db, user, "Activated owner access")
+    elif action == "register":
+        access.log(db, user, "Created account")
     return user
 
 
@@ -120,61 +135,94 @@ def account(handler, action, p, live=None):
     cookie = SimpleCookie(handler.headers.get("Cookie", ""))
     sid = cookie["pt_session"].value if "pt_session" in cookie else ""
 
-    def digest(s):
-        return hashlib.sha256(s.encode()).hexdigest()
+    digest = access.fingerprint
 
-    if not AUTH.acquire(blocking=False):
-        raise ValueError("Busy. Please try again.")
+    expensive = action in ("login", "register", "password", "recover")
+    if expensive and not AUTH.acquire(blocking=False):
+        raise storage.Limited("Busy. Please try again.")
     try:
         with closing(connect()) as db, db:
+            if action == "check_invite":
+                # Checking the setup screen never consumes the link or authenticates anyone.
+                return {"valid": access.invite_active(db, p.get("invite"))}
             db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM sessions WHERE expires<=?", (time.time(),))
+            if action == "recover":
+                return identity.recover(db, p)
+            db.execute("DELETE FROM sessions WHERE expires<=?", (int(time.time()),))
             row = db.execute("SELECT name FROM sessions WHERE id=?", (digest(sid),)).fetchone()
             user = row[0] if row else None
-            if action in ("login", "register", "logout", "guest"):
+            if action in ("admin", "suspend", "restore", "revoke", "registration"):
+                return access.admin(db, user, action, p)
+            if action in ("password", "signout_others"):
+                if not user or user.startswith("@"):
+                    raise PermissionError("Sign in with a registered account.")
+                if action == "password":
+                    access.change_password(db, user, p)
+                else:
+                    db.execute("DELETE FROM sessions WHERE name=? AND id<>?", (user, digest(sid)))
+                    access.log(db, user, "Signed out other sessions")
+            if action in ("login", "register", "logout", "guest", "password"):
                 if action == "guest" and user:
                     raise ValueError("Sign out to start a guest session.")
-                user = (
-                    login(db, action, p)
-                    if action in ("login", "register")
-                    else "@" + secrets.token_hex(16)
-                    if action == "guest"
-                    else None
-                )
-                if action == "guest":
+                if action in ("login", "register"):
+                    user = login(db, action, p)
+                elif action == "logout":
+                    user = None
+                elif action == "guest":
+                    user = "@" + secrets.token_hex(16)
                     db.execute(
                         "INSERT INTO users VALUES (?,?,?,?)", (user, None, None, json.dumps(initial()))
                     )
                 db.execute("DELETE FROM sessions WHERE id=?", (digest(sid),))
-                db.execute(
-                    "DELETE FROM users WHERE name LIKE '@%' AND name NOT IN (SELECT name FROM sessions)"
-                )
                 token = secrets.token_hex(32)
                 ttl = 7 * 86400 if user else 0
                 if user:
                     db.execute(
-                        "INSERT INTO sessions VALUES (?,?,?)", (digest(token), user, time.time() + ttl)
+                        "INSERT INTO sessions VALUES (?,?,?)",
+                        (digest(token), user, int(time.time()) + ttl),
                     )
+                db.execute(
+                    "DELETE FROM users WHERE name LIKE '@%' AND name NOT IN (SELECT name FROM sessions)"
+                )
                 secure = (
                     ""
-                    if handler.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost")
+                    if not identity.enabled()
+                    and handler.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost")
                     else "; Secure"
                 )
                 handler.market_cookie = (
                     f"pt_session={token}; Max-Age={ttl}; HttpOnly; SameSite=Strict; Path=/{secure}"
                 )
+            owner, registration = access.status(db)
             if not user:
                 if action not in ("me", "logout"):
                     raise ValueError("Sign in or start a guest session.")
-                return dict(name=None, **initial())
+                return dict(
+                    verification=identity.enabled(),
+                    name=None,
+                    registration=registration,
+                    owner=False,
+                    sessions=0,
+                    **initial(),
+                )
             state = json.loads(db.execute("SELECT state FROM users WHERE name=?", (user,)).fetchone()[0])
             state["watch"] = [s for s in state["watch"] if s in snapshot()["members"]]
             state["alerts"] = {s: v for s, v in state["alerts"].items() if s in snapshot()["members"]}
             update(state, action, p, live)
-            db.execute("UPDATE users SET state=? WHERE name=?", (json.dumps(state), user))
-            return dict(name="Guest" if user.startswith("@") else user, **state)
+            if action in {"watch", "alert", "order", "save", "forget", "advance", "reset"}:
+                db.execute("UPDATE users SET state=? WHERE name=?", (json.dumps(state), user))
+            count = db.execute("SELECT COUNT(*) FROM sessions WHERE name=?", (user,)).fetchone()[0]
+            return dict(
+                verification=identity.enabled(),
+                name="Guest" if user.startswith("@") else user,
+                owner=user == owner,
+                registration=registration,
+                sessions=count,
+                **state,
+            )
     finally:
-        AUTH.release()
+        if expensive:
+            AUTH.release()
 
 
 def update(state, action, p, live=None):
@@ -257,13 +305,18 @@ def update(state, action, p, live=None):
             if len(book["orders"]) > 1000:
                 raise ValueError("Book has 1,000 trades. Export and reset before continuing.")
         book["version"] = version
-    elif action not in ("login", "register", "guest", "me", "logout"):
+    elif action not in ("login", "register", "guest", "me", "logout", "password", "signout_others"):
         raise ValueError("Unknown action.")
 
 
 def dispatch(handler, action, p):
+    contracts.validate(action, p)
+    if action == "send_code":
+        return identity.request_code(connect, p)
+    if action in ("bars", "quote", "order") and p["symbol"] not in snapshot()["members"]:
+        raise ValueError("Unknown stock.")
     if action == "catalog":
-        return catalog() | {"broker": bool(os.getenv("UPSTOX_ACCESS_TOKEN"))}
+        return catalog() | {"broker": bool(storage.secret("UPSTOX_ACCESS_TOKEN"))}
     if action == "bars":
         sym = p["symbol"]
         d = snapshot()

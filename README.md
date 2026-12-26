@@ -1,12 +1,22 @@
-# ParallelTrade 1.1
+# ParallelTrade 1.3
 
-A private NSE research and paper-trading workspace with a C++20 engine, a React dashboard and SQLite accounts.
+A private NSE research and paper-trading workspace with a C++20 engine, a React dashboard, local SQLite accounts and a production PostgreSQL deployment option.
+
+See [Release checks](docs/VERIFICATION.md) and [Production operations](docs/OPERATIONS.md) for HTTPS, verified email, owner MFA, backups, alerts, scaling and rollback. The [API contract](docs/openapi.json) covers the production server. The local quick start uses the original private account mode.
 
 ## Start here
 
 Install Python 3.11+, CMake 3.20+ and a C++20 compiler with chrono formatting support, such as GCC 14. Extract the entire project. In the directory containing this README, run `python3 dashboard.py` (Windows `py dashboard.py`). Open [ParallelTrade](http://127.0.0.1:3000/). The UI is prebuilt. The personal archive includes the research snapshot. A source checkout downloads it on first launch.
 
-- **Markets** shows NIFTY 50 stocks, daily and one-minute candles, sectors, watchlists and price alerts.
+Select **Create account** for a personal account or **Continue as guest** to explore. The sun or moon button remembers your choice across the dashboard and execution lab.
+
+## Set up your admin account
+
+From a second terminal in the project directory, run `python3 -m market.owner` (Windows `py -m market.owner`). Open the private link it prints on the machine running the server. Create a new account or choose **Sign in** to promote an existing account. Keep this link private. It expires after 24 hours or one use. Running the command again before activation replaces the previous invitation. Each installation has its own account database.
+
+- **Admin** lets the owner pause registrations, suspend or restore members, revoke sessions and review recent changes.
+- **Account** lets members update their passwords, end other sessions and switch themes.
+- **Markets** shows NIFTY 50 stocks, daily and one-minute candles, sectors, watchlists and price alerts. Press `/` to search. Zoom and drag to pan, expand the chart or toggle the 20-bar moving average.
 - **Backtest** compares six strategies against the index, includes costs and risk limits, checks serial versus parallel results and exports CSVs.
 - **Paper trading** has separate historical and current-quote books. All orders are simulated.
 - **Data** lists providers, dates and validation. The snapshot spans 1 December 2021 to 24 December 2026. One-minute coverage is limited to 24 December 2026.

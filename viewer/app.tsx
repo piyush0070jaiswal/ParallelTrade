@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
+import { ThemeButton, useTheme } from './theme'
 import { createRoot } from 'react-dom/client'
 import {
   CalendarDays,
@@ -29,6 +30,7 @@ function first(r: Run) {
   )
 }
 function App() {
+  const theme = useTheme()
   const [runs, update] = useState(examples),
     [idx, select] = useState(0),
     [view, show] = useState(0)
@@ -124,6 +126,7 @@ function App() {
             ))}
           </nav>
           <div className="actions">
+            <ThemeButton {...theme} />
             <input
               ref={file}
               type="file"

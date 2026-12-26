@@ -1,0 +1,10 @@
+route:
+  receiver: ops
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+receivers:
+  - name: ops
+    webhook_configs:
+      - url_file: /run/secrets/webhook
+        send_resolved: true

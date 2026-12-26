@@ -47,10 +47,11 @@ const js = await build({
   target: 'es2022',
   legalComments: 'inline',
 })
+const appearance = `<script>try{document.documentElement.dataset.theme=localStorage.getItem("pt-theme")==="1"?"dark":"light"}catch{}</script>`
 const content = js.outputFiles[0].text.replaceAll('</script', '<\\/script')
 writeFileSync(
   'index.html',
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'self\'; font-src data:; img-src data:"><title>ParallelTrade · Replay analysis</title><style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,' +
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'self\'; font-src data:; img-src data:"><title>ParallelTrade · Replay analysis</title>' + appearance + '<style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,' +
     font +
     ') format("woff2");font-weight:100 900}' +
     read('style.css') +
@@ -69,6 +70,6 @@ const market = await build({
 writeFileSync('market.html', `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
-<title>ParallelTrade · NSE research</title>
+<title>ParallelTrade · NSE research</title>${appearance}
 <style>@font-face{font-family:Inter;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:100 900}${read('market.css')}</style></head>
 <body><div id="root"></div><script>${market.outputFiles[0].text.replaceAll('</script','<\\/script')}</script></body></html>`)
