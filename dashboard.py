@@ -14,7 +14,8 @@ import tempfile
 import threading
 from urllib.parse import urlsplit, parse_qs
 import zipfile
-from market.collect import DATA, collect
+from market.collect import DATA
+from market import sync
 from market import contracts, service, storage
 from market.service import dispatch
 from market.research import snapshot, minute_csv
@@ -311,14 +312,17 @@ def main():
     executable()
     if not (DATA/'snapshot.json').exists():
         print('Downloading the NIFTY 50 snapshot. This can take several minutes.',flush=True)
-        collect('2021-12-01','2026-12-24','2026-12-24')
+        sync.bootstrap()
     with ThreadingHTTPServer((args.host,args.port),Handler) as server:
         server.transfer=args.transfer
+        stop=sync.start()
         print(f"ParallelTrade is ready at http://{args.host}:{server.server_port}/",flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            stop.set()
 
 
 if __name__=="__main__":

@@ -21,7 +21,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: web
-          image: paralleltrade:1.3
+          image: paralleltrade:1.4
           ports: [{containerPort: 8000, name: http}]
           envFrom: [{configMapRef: {name: paralleltrade-config}}]
           env:
@@ -111,7 +111,7 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           containers:
             - name: backup
-              image: paralleltrade:1.3
+              image: paralleltrade:1.4
               command: [python, -m, market.backup, save, /backups]
               securityContext:
                 allowPrivilegeEscalation: false
@@ -128,3 +128,46 @@ spec:
               persistentVolumeClaim: {claimName: paralleltrade-backups}
             - name: keys
               secret: {secretName: paralleltrade-backup, defaultMode: 288}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: paralleltrade-updater}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: paralleltrade-updater}
+  template:
+    metadata:
+      labels: {app: paralleltrade-updater}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: updater
+          image: paralleltrade:1.4
+          command: [python, -m, market.sync]
+          env:
+            - name: PT_DATA_RIGHTS
+              valueFrom:
+                configMapKeyRef: {name: paralleltrade-config, key: PT_DATA_RIGHTS}
+            - {name: UPSTOX_ACCESS_TOKEN_FILE, value: /run/providers/upstox}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          volumeMounts:
+            - {name: snapshot, mountPath: /data}
+            - {name: provider, mountPath: /run/providers, readOnly: true}
+      volumes:
+        - name: snapshot
+          persistentVolumeClaim: {claimName: paralleltrade-data}
+        - name: provider
+          secret: {secretName: paralleltrade-provider, defaultMode: 288, optional: true}

@@ -21,3 +21,18 @@ groups:
         for: 10m
         labels: {severity: warning}
         annotations: {summary: "API P99 above two seconds"}
+      - alert: ParallelTradeCalendarUnavailable
+        expr: pt_calendar_available == 0
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Check the market updater and exchange calendar"}
+      - alert: ParallelTradeQuoteGap
+        expr: (pt_market_open == 1) and (pt_current_quotes == 0)
+        for: 4m
+        labels: {severity: warning}
+        annotations: {summary: "No fresh prices during an NSE session"}
+      - alert: ParallelTradeCloseLate
+        expr: pt_close_pending == 1
+        for: 4h
+        labels: {severity: warning}
+        annotations: {summary: "Closing report or candles still pending validation"}

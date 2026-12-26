@@ -1,4 +1,12 @@
-# 1.3 release checks
+# 1.4 release checks
+
+## Market data
+
+- A fresh download selected 24 December 2026 as the latest completed NSE day using the provider calendar. The official NSE equity report matched all 50 closing prices. The 62,473 stock candles, 1,258 index candles and 18,750 minute records matched the previous private snapshot.
+- Five automated scenarios exercise regular sessions, Christmas, weekends, special opening hours, stale calendars, failed downloads, retry, cache replacement, the real WebSocket client against a local server, Protobuf parsing, fallback and reconnect. A mobile browser test checks live prices, stale data removal and a date change in an already open page.
+- The WebSocket test uses generated ticks. The market was closed and no broker access token was configured. Confirm broker delivery, market-hour candle access, reconnection, token rotation and the next actual post-close transition with your own data permissions.
+- Run the market update suite with `python tests/check_feed.py` after installing requirements.txt, Playwright and Chromium. The suite redirects its writes to a disposable directory. No credentials or network access to Upstox are needed for these simulated cases.
+
 
 Local evidence for this candidate. These results cover a controlled workspace and disposable databases. No live orders, messages, public deployments or GitHub writes were performed.
 
@@ -11,7 +19,7 @@ Local evidence for this candidate. These results cover a controlled workspace an
 | Recovery | Encrypted SQLite and PostgreSQL archives restored to fresh destinations. Checks included refusal to overwrite, key rotation, tamper detection, preserved registered users and revoked sessions. |
 | Packaging | A read-only, non-root Gunicorn container with no external network reached the test PostgreSQL socket, started a guest session and completed a synthetic 50-member backtest. The image excluded the snapshot and accounts. |
 | Quality | TypeScript and the frontend build passed. npm audit and pip-audit reported no known issues in the checked dependencies. Bandit returned no medium or high severity findings at medium or higher confidence after the provider allowlist was added. OpenAPI validation passed. |
-| Operations | Docker Compose and Caddy configuration checks passed. Prometheus accepted its configuration and four rules. Five Kubernetes resource types validated against 1.32 schemas. The release test used a simulated kubectl command and checked both successful and failed rollout paths. |
+| Operations | Docker Compose and Caddy configuration checks passed. Prometheus accepted its configuration and seven rules. Five Kubernetes resource types validated against 1.32 schemas. The release test used a simulated kubectl command and checked both successful and failed rollout paths. |
 
 ## Required staging checks
 

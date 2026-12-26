@@ -1,6 +1,6 @@
 name: paralleltrade
 x-app: &app
-  image: ${PT_IMAGE:-paralleltrade:1.3}
+  image: ${PT_IMAGE:-paralleltrade:1.4}
   restart: unless-stopped
   read_only: true
   tmpfs:
@@ -24,7 +24,7 @@ x-app: &app
     PT_SECRET_FILE: /run/secrets/app
     PT_OWNER_TOTP_FILE: /run/secrets/totp
   volumes:
-    - ./market-data/snapshot.json:/data/snapshot.json:ro
+    - ./market-shared:/data:ro
   secrets: [db, metrics, smtp, app, totp]
   healthcheck:
     test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=5)"]
@@ -37,6 +37,19 @@ services:
     <<: *app
     build: .
   peer: *app
+  updater:
+    image: ${PT_IMAGE:-paralleltrade:1.4}
+    restart: unless-stopped
+    command: ["python", "-m", "market.sync"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PT_DATA_RIGHTS: ${PT_DATA_RIGHTS:-pending}
+      UPSTOX_ACCESS_TOKEN_FILE: /run/providers/upstox
+    volumes:
+      - ./market-shared:/data
+      - ./providers:/run/providers:ro
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -53,7 +66,7 @@ services:
       app: {condition: service_healthy}
       peer: {condition: service_healthy}
   backup:
-    image: ${PT_IMAGE:-paralleltrade:1.3}
+    image: ${PT_IMAGE:-paralleltrade:1.4}
     restart: unless-stopped
     read_only: true
     tmpfs: [/tmp]

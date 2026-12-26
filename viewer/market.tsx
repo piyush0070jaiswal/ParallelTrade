@@ -55,7 +55,8 @@ type Catalog = {
   minuteCount: number
   counts: Record<string, [number, string]>
   checks: Record<string, { matched: number; url: string }>
-  broker: boolean
+  revision: string
+  pulse?: Pulse
 }
 type Config = {
   start: string
@@ -589,15 +590,22 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
     return () => {
       active = false
     }
-  }, [symbol])
+  }, [symbol, data.revision])
   const q = data.quotes,
-    names = Object.keys(data.members).sort((a, b) => change(q[b]) - change(q[a]))
-  const gain = names[0],
-    loss = names.at(-1)!,
-    up = names.filter((s) => change(q[s]) > 0).length,
-    down = names.filter((s) => change(q[s]) < 0).length
-  const main = q[symbol],
-    close = main[1][4],
+    prices = data.pulse?.prices || {}
+  const active = data.pulse?.phase === 'open' && Object.keys(prices).length > 0
+  const priceFor = (s: string) => prices[s]?.price ?? q[s][1][4]
+  const move = (s: string) =>
+    prices[s] ? prices[s].price / (prices[s].previous || q[s][1][4]) - 1 : change(q[s])
+  const names = Object.keys(data.members).sort(
+    (a, b) => Number(!!prices[b]) - Number(!!prices[a]) || move(b) - move(a),
+  )
+  const ranked = active ? names.filter((s) => prices[s]) : names
+  const gain = ranked[0],
+    loss = ranked.at(-1),
+    up = ranked.filter((s) => move(s) > 0).length,
+    down = ranked.filter((s) => move(s) < 0).length
+  const close = priceFor(symbol),
     isIndex = symbol === index
   const daily = series?.daily || [],
     last = daily.at(-1)?.[0] || data.end
@@ -639,38 +647,48 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
           <Stat
             title="NIFTY 50"
             icon={<LineChart />}
-            value={numeric.format(q[index][1][4] / 100)}
+            value={numeric.format(priceFor(index) / 100)}
             sub={
               <>
-                <Delta n={change(q[index])} /> vs prior close
+                <Delta n={move(index)} /> {active && !prices[index] ? 'Last close' : 'vs prior close'}
               </>
             }
           />
         </button>
         <Stat
-          title="Market breadth"
+          title={active ? 'Breadth · ' + ranked.length + ' priced' : 'Market breadth'}
           icon={<Activity />}
           value={up + ' up · ' + down + ' down'}
           sub={
             <div className="breadth">
-              <div style={{ width: up * 2 + '%' }} />
+              <div style={{ width: (up * 100) / Math.max(1, ranked.length) + '%' }} />
             </div>
           }
         />
-        {[gain, loss].map((s, i) => (
-          <button key={s} onClick={() => choose(s)}>
+        {[gain, loss].map((s, i) =>
+          !s || (i === 1 && s === gain) ? (
             <Stat
+              key={i}
               title={i ? 'Top loser' : 'Top gainer'}
-              icon={i ? <ArrowDownRight /> : <ArrowUpRight />}
-              value={s}
-              sub={
-                <>
-                  <Delta n={change(q[s])} /> {money(q[s][1][4])}
-                </>
-              }
+              icon={<Activity />}
+              value="—"
+              sub="Awaiting prices"
             />
-          </button>
-        ))}
+          ) : (
+            <button key={s + i} onClick={() => choose(s)}>
+              <Stat
+                title={i ? 'Top loser' : 'Top gainer'}
+                icon={i ? <ArrowDownRight /> : <ArrowUpRight />}
+                value={s}
+                sub={
+                  <>
+                    <Delta n={move(s)} /> {money(priceFor(s))}
+                  </>
+                }
+              />
+            </button>
+          ),
+        )}
       </div>
       <div className="overview">
         <section className="card price">
@@ -738,14 +756,22 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
                   Remove
                 </button>
               )}
-              <small>Checked against snapshot closes and quotes viewed in this tab.</small>
+              <small>
+                Checked against fresh quotes when available, otherwise the last verified close.
+              </small>
             </form>
           )}
           <div className="row wrap quote">
             <div className="inline">
               <strong>{isIndex ? numeric.format(close / 100) : money(close)}</strong>
-              <Delta n={change(main)} />
-              <small>1 day</small>
+              <Delta n={move(symbol)} />
+              <small>
+                {prices[symbol]
+                  ? (prices[symbol].broker ? 'Last trade · ' : 'Minute close · ') +
+                    prices[symbol].stamp.slice(11, 19) +
+                    ' IST'
+                  : 'Close · ' + fmt(data.end)}
+              </small>
             </div>
             <div className="inline">
               <Seg
@@ -765,6 +791,11 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
               </button>
             </div>
           </div>
+          {active && (
+            <small className="history-stamp">
+              Historical chart · through {fmt(range === '1D' ? data.session : data.end)}
+            </small>
+          )}
           {bars.length ? (
             <Explorer
               key={symbol + range}
@@ -789,22 +820,25 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
           </div>
           <div className="watch">
             {!user.watch.length && <p className="empty">Star a stock below to track it here.</p>}
-            {user.watch.map((s) => (
-              <div key={s} className={'row watchrow ' + (symbol === s ? 'selected' : '')}>
-                <button onClick={() => choose(s)}>
-                  <b>{s}</b>
-                  <small>{data.members[s].sector}</small>
-                </button>
-                <span className={'micro ' + tone(change(q[s]))}>
-                  <Spark values={data.trends[s]} />
-                </span>
-                <div>
-                  <b>{money(q[s][1][4])}</b>
-                  <small className={tone(change(q[s]))}>{pct(change(q[s]))}</small>
+            {user.watch
+              .filter((s) => data.members[s])
+              .map((s) => (
+                <div key={s} className={'row watchrow ' + (symbol === s ? 'selected' : '')}>
+                  <button onClick={() => choose(s)}>
+                    <b>{s}</b>
+                    <small>{data.members[s].sector}</small>
+                  </button>
+                  <span className={'micro ' + tone(move(s))}>
+                    <Spark values={data.trends[s]} />
+                  </span>
+                  <div>
+                    <b>{money(priceFor(s))}</b>
+                    {active && !prices[s] && <small>Last close</small>}
+                    <small className={tone(move(s))}>{pct(move(s))}</small>
+                  </div>
+                  {watch(s)}
                 </div>
-                {watch(s)}
-              </div>
-            ))}
+              ))}
           </div>
           <a className="all" href="#universe">
             <Plus />
@@ -818,12 +852,18 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
             <Bell />
             Alerts
           </h2>
-          {Object.entries(user.alerts).map(([s, [v, above]]) => (
-            <button key={s} className="outline" onClick={() => choose(s)}>
-              {s} {above ? '≥' : '≤'} {money(v)}{' '}
-              {(above ? q[s][1][4] >= v : q[s][1][4] <= v) ? '· Hit at close' : '· Waiting'}
-            </button>
-          ))}
+          {Object.entries(user.alerts)
+            .filter(([s]) => data.members[s])
+            .map(([s, [v, above]]) => (
+              <button key={s} className="outline" onClick={() => choose(s)}>
+                {s} {above ? '≥' : '≤'} {money(v)}{' '}
+                {(above ? priceFor(s) >= v : priceFor(s) <= v)
+                  ? prices[s]
+                    ? '· Hit at quote'
+                    : '· Hit at close'
+                  : '· Waiting'}
+              </button>
+            ))}
         </section>
       )}
       <section className="card universe" id="universe">
@@ -860,7 +900,16 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
           <table>
             <thead>
               <tr>
-                {['', 'Stock', 'Sector', 'Close', '1D change', 'High', 'Low', 'Volume'].map((t) => (
+                {[
+                  '',
+                  'Stock',
+                  'Sector',
+                  active ? 'Price · IST' : 'Close',
+                  '1D change',
+                  active ? 'Prior high' : 'High',
+                  active ? 'Prior low' : 'Low',
+                  active ? 'Prior volume' : 'Volume',
+                ].map((t) => (
                   <th key={t}>{t}</th>
                 ))}
               </tr>
@@ -874,9 +923,12 @@ function Markets({ data, user, symbol, pick, act, report, trade }: Props & { tra
                     <small>{data.members[s].name}</small>
                   </td>
                   <td>{data.members[s].sector}</td>
-                  <td>{money(q[s][1][4])}</td>
                   <td>
-                    <Delta n={change(q[s])} />
+                    {money(priceFor(s))}
+                    {active && <small>{prices[s]?.stamp.slice(11, 19) || 'Last close'}</small>}
+                  </td>
+                  <td>
+                    <Delta n={move(s)} />
                   </td>
                   <td>{money(q[s][1][2])}</td>
                   <td>{money(q[s][1][3])}</td>
@@ -1322,13 +1374,74 @@ function Test({ data, symbol, user, act, report }: Props) {
     </div>
   )
 }
-type Quote = { symbol: string; price: number; stamp: string; broker: boolean }
-function Paper({ data, user, act, symbol, pick, report }: Props) {
-  const [mode, select] = useState('Replay'),
-    [quote, setQuote] = useState<Quote | null>(null),
-    [error, fail] = useState(''),
-    [tick, reload] = useState(0)
-  const [marks, mark] = useState<Record<string, number>>({}),
+type Quote = { symbol: string; price: number; stamp: string; broker: boolean; previous?: number }
+type Pulse = {
+  phase: 'unknown' | 'open' | 'closed' | 'preopen' | 'holiday'
+  nextOpen?: string
+  closes?: string
+  holiday?: string
+  prices: Record<string, Quote>
+  source: 'websocket' | 'minute' | 'none'
+  day: string
+  asof: string
+  revision: string
+  target?: string
+  refresh: 'unknown' | 'current' | 'pending' | 'updating' | 'retry'
+}
+function phaseLabel(p?: Pulse) {
+  if (!p || p.phase === 'unknown') return 'Hours unavailable'
+  if (p.phase === 'holiday') return p.holiday || 'Holiday'
+  if (p.phase === 'preopen') return 'Before open'
+  if (p.phase === 'closed') return 'Market closed'
+  if (!Object.keys(p.prices).length) return 'Open · awaiting prices'
+  return p.source === 'websocket' ? 'Live prices' : '1 min · delayed'
+}
+function FeedInfo({ data }: { data: Catalog }) {
+  const p = data.pulse
+  const open = p?.phase === 'open'
+  const count = Object.keys(p?.prices || {}).filter((symbol) => symbol !== index).length
+  return (
+    <section className="feed-info" aria-label="NSE market status">
+      <span
+        className={
+          'feed-chip ' + (open && count ? (p?.source === 'websocket' ? 'stream' : 'delayed') : '')
+        }
+      >
+        <i />
+        {phaseLabel(p)}
+      </span>
+      <span>
+        {open
+          ? count + ' of 50 stocks · closes ' + p?.closes?.slice(11, 16) + ' IST'
+          : p?.nextOpen
+            ? 'Next session · ' + fmt(p.nextOpen) + ' at ' + p.nextOpen.slice(11, 16) + ' IST'
+            : 'Showing verified closing prices'}
+      </span>
+      <span className="feed-sync">
+        {p?.refresh === 'updating'
+          ? 'Checking NSE close…'
+          : p?.refresh === 'retry'
+            ? 'Close pending · retrying automatically'
+            : p?.refresh === 'pending'
+              ? 'Awaiting verified close'
+              : p?.refresh === 'current'
+                ? 'Auto-update on'
+                : 'Checking exchange calendar'}
+      </span>
+    </section>
+  )
+}
+function Paper({
+  data,
+  user,
+  act,
+  symbol,
+  pick,
+  report,
+  updateFeed,
+}: Props & { updateFeed: () => void }) {
+  const [mode, select] = useState('Replay')
+  const [replayMarks, mark] = useState<Record<string, number>>({}),
     [qty, size] = useState(1),
     [side, direction] = useState('Buy'),
     [busy, wait] = useState(false)
@@ -1354,8 +1467,6 @@ function Paper({ data, user, act, symbol, pick, report }: Props) {
   }
   useEffect(() => {
     let active = true
-    setQuote(null)
-    fail('')
     mark({})
     setBars([])
     if (!live) {
@@ -1373,29 +1484,17 @@ function Paper({ data, user, act, symbol, pick, report }: Props) {
         active = false
       }
     }
-    const read = async () => {
-      try {
-        const v = await api<Quote>('quote', { symbol: sym })
-        if (active) {
-          setQuote(v)
-          fail('')
-          mark({ [sym]: v.price })
-        }
-      } catch (e) {
-        if (active) {
-          setQuote(null)
-          mark({})
-          fail((e as Error).message)
-        }
-      }
-    }
-    read()
-    const timer = setInterval(read, 30000)
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [sym, live, step, tick])
+  }, [sym, live, step, data.revision])
+  const quote = data.pulse?.prices[sym]
+  const marks = live
+    ? Object.fromEntries(Object.entries(data.pulse?.prices || {}).map(([s, item]) => [s, item.price]))
+    : replayMarks
+  const error =
+    live && !quote
+      ? data.pulse?.phase === 'open'
+        ? 'Waiting for a fresh price. Paper orders are paused.'
+        : 'No active NSE session. Replay is available.'
+      : ''
   const price = stale ? 0 : live ? (quote?.symbol === sym ? quote.price : 0) : marks[sym] || 0
   const stamp = live ? quote?.stamp : candles.at(-1)?.[0]
   const positions = Object.entries(book.positions),
@@ -1407,7 +1506,7 @@ function Paper({ data, user, act, symbol, pick, report }: Props) {
         <Seg items={['Replay', 'Live']} current={mode} set={select} />
         <small>
           {live
-            ? 'Upstox · refreshes every 30 seconds · may be delayed'
+            ? 'Upstox · ' + phaseLabel(data.pulse)
             : fmt(data.session) + ' · regular trading session, IST'}
         </small>
       </div>
@@ -1427,12 +1526,7 @@ function Paper({ data, user, act, symbol, pick, report }: Props) {
           <div className="row">
             <strong>{price ? money(price) : '—'}</strong>
             {live && (
-              <button
-                className="icon"
-                aria-label="Refresh"
-                type="button"
-                onClick={() => reload(tick + 1)}
-              >
+              <button className="icon" aria-label="Refresh" type="button" onClick={updateFeed}>
                 <RefreshCw />
               </button>
             )}
@@ -1548,18 +1642,13 @@ function Paper({ data, user, act, symbol, pick, report }: Props) {
                   <button disabled={!data.members[s]} onClick={() => pick(s)}>
                     {s} · {q} shares
                   </button>
-                  <b>{marks[s] ? money(q * marks[s]) : 'Select for quote'}</b>
+                  <b>{marks[s] ? money(q * marks[s]) : 'No fresh mark'}</b>
                 </div>
               ))
             ) : (
               <p>No open positions. Each book starts with ₹1,00,000.</p>
             )}
-            {live && (
-              <small>
-                Only the selected stock has a current mark. Total equity is hidden if any mark is
-                missing.
-              </small>
-            )}
+            {live && <small>Total equity is hidden until all positions have a fresh price.</small>}
             {!live &&
               (candles.length >= 2 ? (
                 <>
@@ -1671,14 +1760,13 @@ function Sources({ data }: { data: Catalog }) {
           Data connections
         </h2>
         <p>
-          Upstox {data.broker ? 'broker quotes configured' : 'intraday candles enabled'}. Live paper mode
-          polls only while open and rejects stale quotes. A broker access token is optional for
-          last-trade quotes.
+          Upstox · {phaseLabel(data.pulse)}. Authenticated streaming provides last trades. The fallback
+          uses completed one-minute candles. Stale prices cannot fill orders.
         </p>
         <p>
-          Refresh historical prices with the collector on the server, then restart the app. Sign in to
-          keep a watchlist, alert levels, saved setups and paper orders on this server. Guest data
-          expires after seven days.
+          Closing data refreshes automatically after NSE publishes its report. Historical charts and
+          backtests use verified sessions. Sign in to keep a watchlist, alert levels, saved setups and
+          paper orders on this server. Guest data expires after seven days.
         </p>
         <h2>Minute replay</h2>
         <p>
@@ -1818,6 +1906,57 @@ function App() {
       })
       .catch((e) => report(e.message))
   }, [])
+  const [pulse, setPulse] = useState<Pulse>()
+  const [poll, requestPoll] = useState(0)
+  useEffect(() => {
+    if (!data) return
+    let active = true,
+      pending = false
+    let timer: number
+    let controller: AbortController | undefined
+    const read = async () => {
+      if (!active || pending || document.hidden) return
+      window.clearTimeout(timer)
+      pending = true
+      controller = new AbortController()
+      const timeout = window.setTimeout(() => controller?.abort(), 7000)
+      let delay = 15000
+      try {
+        const next = await api<Pulse>('pulse', {}, controller.signal)
+        if (!active) return
+        if (next.revision !== data.revision) {
+          const updated = await api<Catalog>('catalog', {}, controller.signal)
+          if (!active) return
+          setData(updated)
+          pick((prev) =>
+            prev === index || updated.members[prev] ? prev : Object.keys(updated.members)[0],
+          )
+        }
+        setPulse(next)
+        delay = next.phase === 'open' ? 2500 : next.phase === 'unknown' ? 5000 : 30000
+      } catch {
+        if (active) setPulse(undefined)
+      } finally {
+        window.clearTimeout(timeout)
+        pending = false
+        if (active) timer = window.setTimeout(read, delay)
+      }
+    }
+    const resume = () => {
+      if (!document.hidden) {
+        setPulse(undefined)
+        read()
+      }
+    }
+    document.addEventListener('visibilitychange', resume)
+    read()
+    return () => {
+      active = false
+      controller?.abort()
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [data?.revision, poll])
   const leaveAccess = () => {
     open(false)
     invitation('')
@@ -1888,7 +2027,8 @@ function App() {
     showMenu(false)
     window.scrollTo(0, 0)
   }
-  const props = { data, user, symbol, pick, act, report }
+  const current = pulse?.revision === data.revision ? pulse : undefined
+  const props = { data: { ...data, pulse: current }, user, symbol, pick, act, report }
   const signed = user.name && user.name !== 'Guest'
   return (
     <>
@@ -1995,7 +2135,7 @@ function App() {
         </datalist>
         <span className="status inline">
           <CalendarDays />
-          Historical close · {fmt(data.end)}
+          {current?.phase === 'open' ? phaseLabel(current) : 'Close · ' + fmt(data.end)}
         </span>
         <ThemeButton {...theme} />
         <button
@@ -2032,7 +2172,7 @@ function App() {
               <CalendarDays />
               {
                 [
-                  'NSE · Closing snapshot · ' + fmt(data.end),
+                  'NSE · Verified close · ' + fmt(data.end),
                   'Daily candles · ' + fmt(data.start) + ' – ' + fmt(data.end),
                   'Simulated orders only · INR',
                   'Sources, validation and coverage',
@@ -2057,6 +2197,7 @@ function App() {
             </button>
           </div>
         )}
+        {[0, 2, 3].includes(page) && <FeedInfo data={props.data} />}
         <div className="page-body" key={page}>
           {page === 5 && user.owner ? (
             <Admin refreshIdentity={refresh} />
@@ -2067,9 +2208,9 @@ function App() {
           ) : page === 1 ? (
             <Test {...props} />
           ) : page === 2 ? (
-            <Paper {...props} />
+            <Paper {...props} updateFeed={() => requestPoll((v) => v + 1)} />
           ) : (
-            <Sources data={data} />
+            <Sources data={props.data} />
           )}
         </div>
         <footer className="row wrap">

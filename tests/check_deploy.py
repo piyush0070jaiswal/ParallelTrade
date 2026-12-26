@@ -43,6 +43,7 @@ exit 0
             )
             assert p.returncode == fail
             assert ("web=oldimage" in log.read_text()) == bool(fail)
+            assert ("updater=oldimage" in log.read_text()) == bool(fail)
             assert ("backup=oldimage" in log.read_text()) == bool(fail)
     print("Compose, Kubernetes schemas, successful release and failed rollout recovery passed")
 

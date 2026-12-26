@@ -7,6 +7,7 @@ import io
 import json
 import os
 import time
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
@@ -67,16 +68,25 @@ def candles(raw, minute=False):
     return [[k, *rows[k]] for k in sorted(rows)]
 
 
-def collect(start, end, session, refresh=False):
-    cache = DATA / "raw"
+def collect(start, end, session, refresh=False, *, directory=DATA, automatic=False):
+    from .schedule import write_json
+
+    cache = directory / "raw"
+    pace = threading.Lock()
+    last_request = 0.0
     cache.mkdir(parents=True, exist_ok=True)
     sources = {}
 
     def load(url):
+        nonlocal last_request
         path = cache / hashlib.sha256(url.encode()).hexdigest()
-        if refresh or not path.exists():
+        if (refresh and url not in sources) or not path.exists():
             for attempt in range(3):
                 try:
+                    if automatic:
+                        with pace:
+                            time.sleep(max(0, last_request + 0.24 - time.monotonic()))
+                            last_request = time.monotonic()
                     data = fetch(url)
                     if not data or (url.startswith(API) and "candles" not in json.loads(data)["data"]):
                         raise ValueError("Missing feed")
@@ -93,6 +103,16 @@ def collect(start, end, session, refresh=False):
         }
         return data
 
+    def report(day):
+        return (
+            "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_"
+            + date.fromisoformat(day).strftime("%d%m%Y")
+            + ".csv"
+        )
+
+    if automatic:
+        if b"CLOSE_PRICE" not in load(report(end)):
+            raise ValueError("Exchange report not published yet")
     members = {}
     for row in csv.DictReader(io.StringIO(load(LIST).decode("utf-8-sig"))):
         members[row["Symbol"]] = dict(
@@ -111,7 +131,8 @@ def collect(start, end, session, refresh=False):
         if sym != INDEX:
             minutes = candles(load(base + f"minutes/1/{session}/{session}"), True)
             minutes = [r for r in minutes if "09:15" <= r[0][11:] <= "15:29"]
-        print(sym, len(daily), daily[0][0], daily[-1][0], len(minutes), flush=True)
+        if not automatic:
+            print(sym, len(daily), daily[0][0], daily[-1][0], len(minutes), flush=True)
         return sym, daily, minutes
 
     with ThreadPoolExecutor(3) as pool:
@@ -125,16 +146,14 @@ def collect(start, end, session, refresh=False):
     if len(minutes) != len(members):
         raise ValueError("Incomplete stock coverage for the minute session on " + session)
     last = history[INDEX][-1][0]
+    if automatic and last != end:
+        raise ValueError("Daily candles still pending")
     for sym in members:
         if [b[0] for b in history[sym]] != [b[0] for b in history[INDEX] if b[0] >= history[sym][0][0]]:
             raise ValueError("Missing trading days in " + sym)
     checks = {}
     for day in sorted({session, last}):
-        ref = (
-            "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_"
-            + date.fromisoformat(day).strftime("%d%m%Y")
-            + ".csv"
-        )
+        ref = report(day)
         official = {
             r["SYMBOL"]: paise(r["CLOSE_PRICE"])
             for r in csv.DictReader(io.StringIO(load(ref).decode("utf-8-sig")), skipinitialspace=True)
@@ -148,7 +167,8 @@ def collect(start, end, session, refresh=False):
         checks[day] = {"matched": len(members) - len(diff), "exceptions": diff, "url": ref}
         if diff and day == last:
             raise ValueError(f"Check NSE prices or corporate actions on {day}: {diff}")
-    print(checks)
+    if not automatic:
+        print(checks)
     data = dict(
         members=members,
         history=history,
@@ -159,19 +179,26 @@ def collect(start, end, session, refresh=False):
         start=start,
         end=end,
     )
-    tmp = DATA / "snapshot.tmp"
-    tmp.write_text(json.dumps(data, separators=(",", ":")))
-    tmp.replace(DATA / "snapshot.json")
+    write_json(directory / "snapshot.json", data)
     print("Saved", sum(map(len, history.values())), "daily bars,", len(minutes) * 375, "minute bars")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default="2021-12-01")
-    parser.add_argument("--end", default="2026-12-24")
-    parser.add_argument("--session", default="2026-12-24")
+    parser.add_argument("--end")
+    parser.add_argument("--session")
     parser.add_argument("--refresh", action="store_true")
     args = parser.parse_args()
-    collect(
-        *(date.fromisoformat(d).isoformat() for d in (args.start, args.end, args.session)), args.refresh
-    )
+    if not args.end:
+        from .sync import bootstrap
+
+        bootstrap(start=args.start, force=args.refresh)
+    else:
+        collect(
+            *(
+                date.fromisoformat(d).isoformat()
+                for d in (args.start, args.end, args.session or args.end)
+            ),
+            args.refresh,
+        )

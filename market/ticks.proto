@@ -1,0 +1,14 @@
+// Wire-compatible LTPC subset of the Upstox Market Data Feed V3.
+// https://assets.upstox.com/feed/market-data-feed/v3/MarketDataFeed.proto
+syntax = "proto3";
+package paralleltrade.upstox;
+message LTPC {
+  double ltp = 1;
+  int64 ltt = 2;
+  double cp = 4;
+}
+message Feed { LTPC ltpc = 1; }
+message FeedResponse {
+  map<string, Feed> feeds = 2;
+  int64 currentTs = 3;
+}

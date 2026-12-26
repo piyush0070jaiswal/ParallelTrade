@@ -2113,3 +2113,29 @@ body:has(.expanded[open]) {
     display: inline;
   }
 }
+
+.feed-info {
+  display:flex;
+  flex-wrap:wrap;
+  gap: 9px 14px;
+  align-items:center;
+  margin: -3px 0 18px;
+  font-size:12px;
+  color:var(--muted);
+}
+.feed-chip {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  border-radius:6px;
+  padding:5px 9px;
+  font-weight:620;
+  background:light-dark(#e9eef7,#213148);
+  color:light-dark(#4a5e7b,#b8c9e2);
+}
+.feed-chip i {width:7px;height:7px;border-radius:50%;background:currentColor}
+.feed-chip.stream {background:light-dark(#dbf7eb,#103b33);color:light-dark(#067551,#70debb)}
+.feed-chip.delayed {background:light-dark(#fff0d5,#452f13);color:light-dark(#905206,#ffd286)}
+.feed-sync {margin-left:auto}
+.history-stamp {display:block;margin-top:10px}
+@media(max-width:650px){.feed-info{font-size:11px;gap:6px 10px}.feed-sync{margin-left:0}}

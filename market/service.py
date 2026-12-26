@@ -1,6 +1,6 @@
 """Same-origin market API. Never place or forward a broker order."""
 
-from . import access, contracts, storage, identity
+from . import access, contracts, storage, identity, feed
 import hmac
 import json
 import re
@@ -8,66 +8,12 @@ import secrets
 import threading
 import time
 from contextlib import closing
-from datetime import datetime, timedelta
 from http.cookies import SimpleCookie
-from urllib.parse import quote
-from urllib.request import Request
-from .collect import open_provider, API, DATA, IST, candles, fetch, paise
+from .collect import DATA, INDEX
 from .research import backtest, catalog, integer, snapshot
 
-LOCK = threading.Lock()
 TRADES = threading.BoundedSemaphore(2)
 AUTH = threading.BoundedSemaphore(2)
-CACHE = {}
-
-
-def latest(sym):
-    """Upstox broker quotes if configured, otherwise the latest completed intraday bar."""
-    key = snapshot()["members"][sym]["key"]
-    token = storage.secret("UPSTOX_ACCESS_TOKEN")
-    with LOCK:
-        now = datetime.now(IST)
-        prev = CACHE.get(sym)
-        if (
-            prev
-            and time.monotonic() - prev[0] < 12
-            and now.strftime("%H:%M") < "15:30"
-            and (now - datetime.fromisoformat(prev[1]["stamp"])).total_seconds() <= 150
-        ):
-            return prev[1]
-        try:
-            if token:
-                req = Request(
-                    "https://api.upstox.com/v2/market-quote/quotes?instrument_key="
-                    + quote(key, safe=""),
-                    headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
-                )
-                with open_provider(req, timeout=6) as response:
-                    row = next(iter(json.load(response)["data"].values()))
-                stamp = datetime.fromtimestamp(int(row["last_trade_time"]) / 1000, IST)
-                price = paise(row["last_price"])
-            else:
-                rows = candles(fetch(API + "intraday/" + quote(key, safe="") + "/minutes/1"), True)
-                completed = [b for b in rows if b[0] < now.isoformat(timespec="minutes")[:16]]
-                stamp = datetime.fromisoformat(completed[-1][0]).replace(tzinfo=IST) + timedelta(
-                    minutes=1
-                )
-                price = completed[-1][4]
-        except (OSError, KeyError, ValueError, IndexError, StopIteration, TypeError, OverflowError):
-            raise ValueError(
-                "No current Upstox quote. Market closed or feed unavailable. Replay remains available."
-            ) from None
-        now = datetime.now(IST)
-        if not (
-            0 < price <= 10**9
-            and stamp.date() == now.date()
-            and "09:15" <= now.strftime("%H:%M") < "15:30"
-            and 0 <= (now - stamp).total_seconds() <= 150
-        ):
-            raise ValueError("Market closed or quote too old. Live paper orders paused.")
-        result = dict(symbol=sym, price=price, stamp=stamp.isoformat(), broker=bool(token))
-        CACHE[sym] = (time.monotonic(), result)
-        return result
 
 
 def initial():
@@ -278,12 +224,9 @@ def update(state, action, p, live=None):
                 if not live or live["symbol"] != sym or live["price"] != p.get("price"):
                     raise ValueError("Price changed. Refresh the quote before submitting.")
                 stamp, price = live["stamp"], live["price"]
-                now = datetime.now(IST)
-                if not (
-                    "09:15" <= now.strftime("%H:%M") < "15:30"
-                    and 0 <= (now - datetime.fromisoformat(stamp)).total_seconds() <= 150
-                ):
-                    raise ValueError("Expired quote.")
+                # Recheck after waiting for the account transaction. Never fill a stale order.
+                if feed.latest(sym)["price"] != price:
+                    raise ValueError("The latest price changed. Check your order.")
             qty = integer(p, "qty", 1, 10000)
             side = p.get("side")
             pos = book["positions"]
@@ -313,10 +256,16 @@ def dispatch(handler, action, p):
     contracts.validate(action, p)
     if action == "send_code":
         return identity.request_code(connect, p)
-    if action in ("bars", "quote", "order") and p["symbol"] not in snapshot()["members"]:
+    if (
+        action in ("bars", "quote", "order")
+        and p["symbol"] not in snapshot()["members"]
+        and not (action == "bars" and p["symbol"] == INDEX)
+    ):
         raise ValueError("Unknown stock.")
     if action == "catalog":
-        return catalog() | {"broker": bool(storage.secret("UPSTOX_ACCESS_TOKEN"))}
+        return catalog()
+    if action == "pulse":
+        return feed.read()
     if action == "bars":
         sym = p["symbol"]
         d = snapshot()
@@ -325,7 +274,7 @@ def dispatch(handler, action, p):
         step = integer(p, "step", 0, 374)
         return {s: rows[step][4] for s, rows in snapshot()["minutes"].items()}
     if action == "quote":
-        return latest(p["symbol"])
+        return feed.latest(p["symbol"])
     if action in ("test", "save"):
         if not TRADES.acquire(blocking=False):
             raise ValueError("Two replays are running. Try again shortly.")
@@ -335,5 +284,5 @@ def dispatch(handler, action, p):
                 return result
         finally:
             TRADES.release()
-    live = latest(p["symbol"]) if action == "order" and p.get("mode") == "live" else None
+    live = feed.latest(p["symbol"]) if action == "order" and p.get("mode") == "live" else None
     return account(handler, action, p, live)

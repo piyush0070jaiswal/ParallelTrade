@@ -1,4 +1,4 @@
-# ParallelTrade 1.3 operations
+# ParallelTrade 1.4 operations
 
 This release supports paper trading and historical research. Real brokerage orders are outside its scope. Public display of pricing requires permission from the relevant providers. Keep this distribution and the included snapshot private pending approval.
 
@@ -25,13 +25,13 @@ Use a secret manager to mount these files. For Compose the source is an ignored 
 
 Provision the owner authenticator manually by entering the shared seed into a trusted app with six digits, SHA-1 and a 30-second interval. Synchronize server time. Keep a break-glass copy in a password vault. Never put the seed in a URL, Git, logs or a dashboard download. If lost, the trusted infrastructure operator must replace the seed, revoke active owner sessions and restart both replicas. Password recovery does not remove the owner MFA requirement.
 
-Rotate through the secret manager. Overlap old and new database credentials until every replica has restarted. Replace application and metrics keys on all consumers in the same maintenance window. Reload the lab and request fresh verification codes after rotating the application key. For backups list keys separated by whitespace with the newest first. Retain decryption keys until all dependent archives expire and a restore has passed. Restart services after updating bind-mounted files. The optional Upstox token is read only from `UPSTOX_ACCESS_TOKEN_FILE` in production. Mount it explicitly if authorized. Historical research works without it.
+Rotate through the secret manager. Overlap old and new database credentials until every replica has restarted. Replace application and metrics keys on all consumers in the same maintenance window. Reload the lab and request fresh verification codes after rotating the application key. For backups list keys separated by whitespace with the newest first. Retain decryption keys until all dependent archives expire and a restore has passed. Restart services after updating bind-mounted files. Only the dedicated updater needs `UPSTOX_ACCESS_TOKEN_FILE`. Historical research works without it.
 
 ## 3. Deploy to a single host with Compose
 
 Provide DNS and firewall rules for ports 80 and 443 only, plus the required outbound services. Caddy obtains certificates, redirects HTTP to HTTPS, overwrites forwarded addresses, limits uploads and balances across two app containers. Neither app, the database nor monitoring needs a public port. If you change the private subnet or proxy IP, change the PT_PROXIES allowlist too. Use a dedicated domain with no untrusted sibling applications. Ensure port 8000 is isolated from untrusted clients.
 
-1. Place the licensed, validated snapshot at `market-data/snapshot.json`. Make it readable by UID 10001. The image build excludes accounts and prices. Mount the same immutable snapshot in both replicas. Replace and restart both together for a refresh. Keep versioned copies separately from account backups.
+1. Create a private `market-shared` directory writable by UID 10001. Copy only the licensed `snapshot.json` from market-data into it, readable by UID 10001. Leave the SQLite database and raw cache separate. The updater mounts market-shared read-write. Both app replicas mount the same directory read-only so they see atomic replacements. Keep separate versioned archives if you need to reproduce previous sessions. Create a private `providers` directory and optionally mount a valid Upstox token as `providers/upstox` readable by UID 10001. Rotate this file when the token expires. The provider directory is visible only to the updater. Without streaming authorization the worker tries delayed one-minute candles.
 2. Mount private, durable off-host backup storage at the chosen host path. UID 10001 needs write access. Enable retention and immutable copies on the storage service. Local storage alone does not cover loss of the host.
 3. Create a private, ignored `.env` with the settings below. Replace the example addresses. Keep the rights setting pending until your use is authorized. Only then set it to `confirmed`. The application refuses to start with missing credentials or pending rights.
 
@@ -43,7 +43,7 @@ PT_SMTP_USER=mailer@example.org
 PT_SMTP_FROM=mailer@example.org
 PT_BACKUP_DIR=/mnt/paralleltrade-recovery
 PT_DATA_RIGHTS=pending
-PT_IMAGE=paralleltrade:1.3
+PT_IMAGE=paralleltrade:1.4
 ```
 
 4. Validate and build. On the first launch run these commands from the project root on the deployment host.
@@ -64,7 +64,7 @@ docker compose exec app python -m market.owner
 Gunicorn runs one process per container with eight request threads. The production API emits structured logs with timestamp, request ID, status, workload and milliseconds. Application request logs exclude bodies, cookies, raw IPs, URL queries and exception messages. Configure forwarding, redaction and retention at the host. The last 500 admin events are stored separately. Restrict infrastructure logs, including proxy and database logs.
 
 - Internal `GET /health/live` checks the process. `GET /health/ready` checks PostgreSQL, market data and both engines. A readiness failure removes a replica from rotation.
-- Internal `GET /metrics` requires a bearer token. Prometheus scrapes each replica every 15 seconds. Alerts cover failed scrapes, over 2% server errors, API P99 above two seconds and a backup older than 26 hours. Monitor external HTTPS from an independent system as well. An outage of the entire host could silence its own alerting.
+- Internal `GET /metrics` requires a bearer token. Prometheus scrapes each replica every 15 seconds. Alerts cover failed scrapes, over 2% server errors, API P99 above two seconds a backup older than 26 hours, an unavailable NSE calendar, missing prices during market hours and a late verified close. Monitor external HTTPS from an independent system as well. An outage of the entire host could silence its own alerting.
 - Compose runs an encrypted backup on startup and every 24 hours. Kubernetes runs it at 01:30 UTC daily. Verify offsite replication separately. A successful write metric checks encryption round-trip, not a full database restore. Set storage lifecycle rules, review access and test restoration regularly. A daily schedule alone can lose a day of writes. Use managed database continuous archiving for tighter objectives. Backup and recovery hold the dump in memory. Size the job for several times the database size or use managed backups for larger deployments.
 - The backup job needs PostgreSQL client tools at least as recent as the database server. The image includes version 17. Check PostgreSQL server and client compatibility before upgrading.
 
@@ -80,19 +80,19 @@ Restore invalidates sessions, guest accounts, invitations and email codes. Verif
 
 ## 5. Scale and roll back
 
-The optional [Kubernetes manifests](../deploy/kubernetes.yaml) define a Deployment, ClusterIP Service, disruption budget, CronJob and CPU autoscaler. They assume an existing private namespace, registry access, a TLS ingress or gateway and Metrics Server. Configure your gateway to replace client-supplied forwarding headers, set X-Forwarded-Proto to https, preserve Host, supply the actual single client address, block external /metrics and /health paths, and limit CSV bodies to 20 MiB. Restrict ingress to trusted proxy and monitoring sources with your cluster network policy. Configure Prometheus to scrape individual pods with the metrics token.
+The optional [Kubernetes manifests](../deploy/kubernetes.yaml) define web and updater Deployments, ClusterIP Service, disruption budget, CronJob and CPU autoscaler. They assume an existing private namespace, registry access, a TLS ingress or gateway and Metrics Server. Configure your gateway to replace client-supplied forwarding headers, set X-Forwarded-Proto to https, preserve Host, supply the actual single client address, block external /metrics and /health paths, and limit CSV bodies to 20 MiB. Restrict ingress to trusted proxy and monitoring sources with your cluster network policy. Configure Prometheus to scrape individual pods with the metrics token.
 
-Create `paralleltrade-config` with PT_ORIGIN including https and no trailing slash, PT_PROXIES as a comma-separated list of trusted proxy CIDRs, PT_CONTACT, PT_SMTP_HOST, PT_SMTP_FROM, PT_SMTP_USER and PT_DATA_RIGHTS. Mount secrets `paralleltrade-app` with db, app, smtp, totp and metrics and `paralleltrade-backup` with db and backup. Provision `paralleltrade-data` as shared read-only storage containing snapshot.json and `paralleltrade-backups` as writable off-host storage. Replace both image placeholders with an approved immutable digest before the first apply.
+Create `paralleltrade-config` with PT_ORIGIN including https and no trailing slash, PT_PROXIES as a comma-separated list of trusted proxy CIDRs, PT_CONTACT, PT_SMTP_HOST, PT_SMTP_FROM, PT_SMTP_USER and PT_DATA_RIGHTS. Mount secrets `paralleltrade-app` with db, app, smtp, totp and metrics and `paralleltrade-backup` with db and backup. Provision `paralleltrade-data` as shared ReadWriteMany storage containing snapshot.json with atomic file replacement. Mount it read-only on the web pods. The single updater uses Recreate to avoid overlapping writers. For streaming, provide the optional paralleltrade-provider secret with key upstox. Provision `paralleltrade-backups` as writable off-host storage. Replace all three image placeholders with an approved immutable digest before the first apply.
 
 The HPA targets 65% CPU, scales from 2 to 8 replicas and waits five minutes before scaling down. The shared DB serializes account writes, including owner activation. Scaling replicas mainly increases compute capacity. Test with your traffic and provision PostgreSQL connection limits for simultaneous requests and rollouts.
 
-The [workflow](../.github/workflows/release.yml) runs checks on PRs and pushes. Publishing and deployment require a manual run on main with deploy selected. Configure the protected production environment, a least-privilege KUBE_CONFIG secret, PT_NAMESPACE variable, GHCR access and required reviewers. A failed rollout attempts to restore both previous images. The script upgrades images in an existing namespace. Apply reviewed manifest changes separately. For manual rollback use the previous approved digest.
+The [workflow](../.github/workflows/release.yml) runs checks on PRs and pushes. Publishing and deployment require a manual run on main with deploy selected. Configure the protected production environment, a least-privilege KUBE_CONFIG secret, PT_NAMESPACE variable, GHCR access and required reviewers. A failed rollout attempts to restore all three previous images. The script upgrades images in an existing namespace. Apply reviewed manifest changes separately. For manual rollback use the previous approved digest.
 
 ```sh
 PT_NAMESPACE=YOUR_NAMESPACE bash deploy/release.sh 'REGISTRY/IMAGE@sha256:PREVIOUS_DIGEST'
 ```
 
-For Compose record the prior immutable image digest and snapshot before upgrading. Set PT_IMAGE back to that digest and recreate app, peer and backup with `docker compose up -d --no-build --wait app peer backup`. Verify readiness, then verify the proxy and a test account. Database restoration is a separate decision because reverting the DB can discard newer trades. Use backward-compatible schema changes and rehearse the exact upgrade on staging.
+For Compose record the prior immutable image digest and snapshot before upgrading. Set PT_IMAGE back to that digest and recreate app, peer, updater and backup with `docker compose up -d --no-build --wait app peer updater backup`. Verify readiness, then verify the proxy and a test account. Database restoration is a separate decision because reverting the DB can discard newer trades. Use backward-compatible schema changes and rehearse the exact upgrade on staging.
 
 ## 6. Reproduce verification
 

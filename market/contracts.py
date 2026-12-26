@@ -56,7 +56,7 @@ auth = dict(name=name, password=password, invite=invite, code=code, otp=string(6
 book = dict(mode=choice("replay", "live"), version=number(0, 2**53 - 1))
 flag = dict(type="boolean")
 ACTIONS = {
-    **dict.fromkeys("me logout guest signout_others catalog admin".split(), obj()),
+    **dict.fromkeys("me logout guest signout_others catalog pulse admin".split(), obj()),
     **dict.fromkeys("restore suspend revoke".split(), obj("target", target=name)),
     **dict.fromkeys("bars quote watch".split(), obj("symbol", symbol=symbol)),
     **dict.fromkeys("test save".split(), obj("config", config=config)),

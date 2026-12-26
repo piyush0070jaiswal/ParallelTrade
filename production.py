@@ -20,11 +20,15 @@ from urllib.parse import urlsplit
 import pyotp
 from prometheus_client import Counter, Gauge, Histogram, generate_latest, CONTENT_TYPE_LATEST
 import dashboard
-from market import contracts, reference, service, storage, research
+from market import contracts, reference, service, storage, research, feed
 
 REQUESTS = Counter("pt_requests", "Completed requests", ["status"])
 LATENCY = Histogram("pt_latency_seconds", "Request duration by workload", ["workload"])
 LAST = Gauge("pt_backup_timestamp_seconds", "Last verified backup")
+CALENDAR = Gauge("pt_calendar_available", "Exchange session times confirmed")
+QUOTES = Gauge("pt_current_quotes", "Fresh NSE quotes including index")
+OPEN = Gauge("pt_market_open", "In an NSE trading session")
+PENDING = Gauge("pt_close_pending", "Verified close behind the exchange calendar")
 SLOTS = threading.BoundedSemaphore(1)
 
 
@@ -144,6 +148,11 @@ def route(env, origin, networks):
                 return error(403, "Forbidden.")
             with closing(service.connect()) as db, db:
                 LAST.set(db.execute("SELECT COALESCE(MAX(backup),0) FROM maintenance").fetchone()[0])
+            pulse = feed.read()
+            CALENDAR.set(int(pulse["phase"] != "unknown"))
+            QUOTES.set(len(pulse["prices"]))
+            OPEN.set(int(pulse["phase"] == "open"))
+            PENDING.set(int(pulse["refresh"] in {"updating", "pending", "retry"}))
             return response(200, generate_latest(), CONTENT_TYPE_LATEST)
     remote = ipaddress.ip_address(env["REMOTE_ADDR"])
     if (

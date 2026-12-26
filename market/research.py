@@ -1,5 +1,6 @@
 """Private snapshot and deterministic daily replay API. Money is integer paise."""
 
+import hashlib
 import json
 import math
 import os
@@ -12,9 +13,21 @@ from .collect import DATA, ROOT, INDEX
 RULES = ("Breakout", "Robust", "SMA", "RSI", "MACD", "Bollinger")
 
 
-@lru_cache(maxsize=1)
+def revision():
+    stat = (DATA / "snapshot.json").stat()
+    return f"{stat.st_mtime_ns}-{stat.st_size}-{stat.st_ino}"
+
+
 def snapshot():
-    data = json.loads((DATA / "snapshot.json").read_text())
+    return _snapshot(revision())
+
+
+@lru_cache(maxsize=1)
+def _snapshot(version):
+    raw = (DATA / "snapshot.json").read_bytes()
+    data = json.loads(raw)
+    # A shared file can have different inode numbers on different replicas.
+    data["revision"] = hashlib.sha256(raw).hexdigest()[:24]
     data["lookup"] = {s: {b[0]: b for b in bars} for s, bars in data["history"].items()}
     return data
 
@@ -23,6 +36,7 @@ def catalog():
     d = snapshot()
     h = d["history"]
     return dict(
+        revision=d["revision"],
         members=d["members"],
         session=d["session"],
         checks=d["checks"],
@@ -38,9 +52,13 @@ def catalog():
     )
 
 
-@lru_cache(maxsize=1)
 def minute_csv():
-    d = snapshot()
+    return _csv(revision())
+
+
+@lru_cache(maxsize=1)
+def _csv(version):
+    d = _snapshot(version)
     result = ["start_ist,symbol,open_p,high_p,low_p,close_p,volume"]
     for i in range(375):
         for sym, rows in sorted(d["minutes"].items()):

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ParallelTrade VERSION 1.3.0 LANGUAGES CXX)
+project(ParallelTrade VERSION 1.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(replay src/replay/session.cpp src/replay/events.cpp)

@@ -1,10 +1,20 @@
-# Real-market workspace · 1.3
+# Real-market workspace · 1.4
 
-ParallelTrade is a private NSE research and paper-trading application. Open Markets to filter the constituent table by industry, volume or daily return. Pick a stock, choose 1D for the captured minute session or a longer daily range, and switch the chart between candles and lines. Star stocks for the watchlist. Prices in Markets are a closing snapshot. The Live tab in Paper trading requests fresh quotes separately.
+Markets displays the latest available prices for NIFTY 50 stocks and the index. Watchlists, rankings, alerts and simulated live positions use fresh quotes when available. Historical charts, daily backtests and the minute replay use verified snapshots. The page shows the trading status and the date of the verified close separately.
+
+## Market updates
+
+- The server reads [Upstox exchange timings](https://api.upstox.com/v2/market/timings/2026-12-28) by date and [holiday descriptions](https://api.upstox.com/v2/market/holidays). It selects NSE cash, using Indian Standard Time. Regular hours are 09:15–15:30 IST. Timings take precedence over weekday assumptions, including weekend special sessions. Calendar entries refresh at least every ten minutes while online. The service stops offering live prices if it cannot confirm today's session from a calendar less than 30 minutes old.
+- At close plus ten minutes, normally 15:40 IST, the updater checks for NSE's official report. It rechecks every ten minutes until all 50 closes reconcile. New data is staged separately. Only a verified snapshot replaces the active file. A missing report, incomplete candles, mismatched close or failed download leaves the prior snapshot available. The updater catches up after downtime. It runs while the host is awake. A sleeping personal preview cannot update until it wakes.
+- The app refreshes open pages without a server restart. It checks for changes every 30 seconds outside market hours and every 2.5 seconds during a session. Dates remain those of the actual data. A short special session can advance daily history while the replay remains on the last complete regular day with 375 one-minute bars. Export the previous replay portfolio before resetting it.
+- For broker prices the server requests [Upstox V3 feed authorization](https://upstox.com/developer/api-documentation/get-market-data-feed-authorize-v3/) and sends one binary subscription for 50 equities plus the index. It decodes the [V3 Protobuf feed](https://assets.upstox.com/feed/market-data-feed/v3/MarketDataFeed.proto) and publishes last trades to all dashboard sessions. Tokens stay on the server. Configure UPSTOX_ACCESS_TOKEN_FILE in the local server or updater environment. A local process may also use UPSTOX_ACCESS_TOKEN. Replace expired tokens through the provider's approved process. The worker rereads the file and reconnects. Automatic token renewal is outside this integration.
+- If no usable stream is available, the worker requests [completed intraday bars](https://upstox.com/developer/api-documentation/v3/get-intra-day-candle-data/) in rotation, roughly once per minute per instrument. Provider availability and network latency can extend that interval. The UI labels these prices as delayed. Individual stocks without a current price show their last verified close. Only fresh quotes enter intraday rankings. Daily high, low, volume and historical candles remain from the verified session.
+- The server rejects future observations, stale snapshots of the price feed, ticks older than 30 seconds and completed minute bars older than 150 seconds. It checks the quoted price again on paper orders. A missing price disables that instrument's live order and hides total equity for portfolios lacking a fresh mark. No real orders are sent.
+- Run only one writer per data directory. Set PT_AUTO_UPDATE=0 for offline local research. The production updater is a separate process. The read-only web replicas share its snapshot, calendar and prices. Do not store tokens alongside those files.
 
 ## Data and reproducibility
 
-The snapshot collected on 25 December 2026 IST contains 62,473 daily stock candles, 1,258 NIFTY 50 price-index candles and 18,750 one-minute stock candles. It covers 1 December 2021 through 24 December 2026 for daily data. The one-minute dataset is the regular session on 24 December 2026 only. JIOFIN has 831 daily observations beginning 21 August 2023. The engine leaves pre-listing periods empty.
+The original reference snapshot collected on 25 December 2026 IST contains 62,473 daily stock candles, 1,258 NIFTY 50 price-index candles and 18,750 one-minute stock candles. It covers 1 December 2021 through 24 December 2026 for daily data. The one-minute dataset is the regular session on 24 December 2026 only. JIOFIN has 831 daily observations beginning 21 August 2023. The engine leaves pre-listing periods empty.
 
 - [NSE Indices](https://www.niftyindices.com/IndexConstituent/ind_nifty50list.csv) supplied the constituent list, issuer names, industries and ISINs. Using one list for all years introduces survivorship bias. The results cannot establish how historical index constituents performed.
 - [Upstox Historical Candle API v3](https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/) supplied OHLCV and NIFTY 50 price-index levels. The collector converts prices to paise, validates timestamps, positive OHLC ranges, volume, duplicates and complete session coverage. Bars use IST and the provider's adjustment conventions. Corporate actions can affect returns. Daily closing prices need not equal the last minute’s close.
@@ -12,12 +22,7 @@ The snapshot collected on 25 December 2026 IST contains 62,473 daily stock candl
 
 The [source manifest](evidence/market/sources.json) records request URLs, retrieval times and SHA-256 checksums for the 103 source responses. The personal ZIP contains the normalized snapshot. Git excludes the price cache, account database and raw downloads. A checkout with no snapshot runs the collector on first start. An internet connection and provider access are required for collection and live quotes. Provider revisions or membership changes may alter later downloads. Check market-data display and redistribution rights before sharing prices or operating a commercial service.
 
-To refresh, stop the server, back up the private data directory and choose a completed regular trading day with an available NSE report. Run the following from the project root, changing dates as needed.
-
-```sh
-python3 -m market.collect --start 2021-12-01 --end 2026-12-24 --session 2026-12-24 --refresh
-python3 dashboard.py
-```
+Automatic refresh is enabled by default. To rebuild manually with the regular updater stopped, use `python3 -m market.collect --refresh`. For reproducible experiments, supply explicit --start, --end and --session dates and a separate PT_DATA directory so the production snapshot is left intact.
 
 The collector rejects incomplete minutes, in-range gaps and mismatched latest closes. A failed refresh leaves the previous snapshot in place. Export or close existing paper positions before changing the universe or history. Saved setups rerun against the current snapshot.
 
@@ -41,9 +46,9 @@ The default daily breakout run started at ₹1,00,000 with 10% per entry, eight 
 
 ## Paper trading and accounts
 
-Replay and Live each start with ₹1,00,000 of simulated cash. Replay fills at a known historical minute close and advances manually. It is a practice tool with access to historical prices. Live mode polls the selected instrument every 30 seconds while open. It uses [Upstox intraday candles](https://upstox.com/developer/api-documentation/v3/get-intra-day-candle-data/) or, if the server has `UPSTOX_ACCESS_TOKEN`, [Upstox full quotes](https://upstox.com/developer/api-documentation/get-full-market-quote/). Keep that token only in the server environment. The application only reads quotes. Never enter brokerage credentials into the account form. The closing-day test returned no current quote. Fresh market-hours fills and authenticated broker access still need verification.
+Replay and Live each start with ₹1,00,000 of simulated cash. Replay fills at a known historical minute close and advances manually. It is a practice tool with access to historical prices. Live mode uses the shared Upstox source and freshness rules above. Never enter brokerage credentials into the account form.
 
-Paper fills use the displayed price without costs and are capped at ₹25,000 per stock at purchase. Selling more than held and stale live quotes are refused. Live equity is hidden when any position lacks a current mark. Alerts check the snapshot and the selected instrument in the paper view. There is no background notification service. Export before resetting a book.
+Paper fills use the displayed price without costs and are capped at ₹25,000 per stock at purchase. Selling more than held and stale live quotes are refused. Live equity is hidden when any position lacks a current mark. In-page alerts use the displayed price. There is no background notification service. Export before resetting a book.
 
 Sign in before saving work to keep it across devices with access to this server. Guest and registered workspaces are separate. Sessions expire after seven days. Passwords use salted scrypt hashes. Session IDs are stored hashed. The private SQLite file contains usernames, watchlists, alerts, paper books and saved setups. Use the [backup instructions](OPERATIONS.md). Email recovery is available in production mode. Use a unique password.
 
@@ -55,7 +60,7 @@ Use `python3 -m market.owner` on the server with the same working directory and 
 
 **Account** allows a signed-in member to end other sessions. Changing the password requires the current password and replaces every session, including the current session, which receives a fresh cookie. There is no email reset. Guest data expires with its session and does not transfer on sign-up. Browser theme and candle preferences are local to the device.
 
-The welcome chart uses the most recent 21, 63, 126 or 252 index closes. The percentage is for the selected period. Watchlist sparklines use 24 closes and the adjacent percentage compares the last two. SMA 20 averages the current and preceding 19 closes at the selected interval. It is a visual overlay and has no effect on the strategy.
+The welcome chart uses the most recent 21, 63, 126 or 252 index closes. The percentage is for the selected period. Watchlist sparklines use 24 closes and the adjacent percentage compares the current price to the prior close. SMA 20 averages the current and preceding 19 closes at the selected interval. It is a visual overlay and has no effect on the strategy.
 
 ## Private hosting and checks
 
@@ -72,5 +77,6 @@ python3 tests/check_viewer.py
 python3 tests/check_dashboard.py --full
 python3 tests/check_access.py
 python3 tests/check_market.py
+python3 tests/check_feed.py
 python3 -m tools.market_benchmark
 ```

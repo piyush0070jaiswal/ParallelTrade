@@ -57,6 +57,7 @@ def document():
             if role == "Owner"
             else {
                 "catalog": "Universe, history dates, trends and latest closing bars",
+                "pulse": "NSE session, next opening, latest verified close, refresh status and fresh Upstox prices by ticker in paise",
                 "bars": "Daily and minute arrays in timestamp, open, high, low, close, volume order",
                 "test": "Serial-verified curve, trades, timing trials and risk metrics",
                 "marks": "Map from ticker to closing price in paise",
@@ -128,7 +129,7 @@ def document():
         "openapi": "3.1.0",
         "info": {
             "title": "ParallelTrade research API",
-            "version": "1.3.0",
+            "version": "1.4.0",
             "description": "Same-origin paper trading. Money is integer paise except backtest capital in rupees. POST JSON is limited to 8192 bytes. Registration requires verified email in production and owner access also requires TOTP.",
         },
         "components": {

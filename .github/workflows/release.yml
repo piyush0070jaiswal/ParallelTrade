@@ -58,7 +58,7 @@ jobs:
           cmake --build build --parallel 3
           ctest --test-dir build --parallel 3 --output-on-failure
           python tests/fixture.py
-          for suite in daily random strategy access viewer market production; do python "tests/check_$suite.py"; done
+          for suite in daily random strategy access viewer market feed production; do python "tests/check_$suite.py"; done
           python tests/check_dashboard.py --full
       - name: Build and scan the release image
         run: |
